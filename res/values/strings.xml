@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_agent_desc">Mdroid AI Phone Agent reads the screen and taps, types and scrolls only while a Phone Agent task is running, with a Stop button on screen. Passwords and codes are never read or typed.</string>
+</resources>

@@ -1,0 +1,8 @@
+build/
+*.apk
+*.keystore
+*.jks
+tools/android-sdk
+assets/ubuntu-rootfs.tar.gz
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*

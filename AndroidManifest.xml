@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.mdroid.ai"
+    android:versionCode="10"
+    android:versionName="0.10">
+
+    <!-- targetSdk 28 on purpose: Android 10+ blocks exec() of files in the
+         app data directory for targetSdk >= 29, which would break proot and
+         the Ubuntu rootfs binaries. -->
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28" />
+
+    <!-- Internet for apt/packages inside Ubuntu. Setup itself is offline:
+         the rootfs is bundled in the APK. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Voice input recording fallback when the phone has no speech recognizer -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="Mdroid AI"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/AppTheme"
+        android:allowBackup="true"
+        android:extractNativeLibs="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:label="Mdroid AI Home"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <!-- Fresh chat shell (v0.2): launcher. The old agent
+             Activity below is only the full tool-agent route. -->
+        <activity
+            android:name=".MdroidShellActivity"
+            android:exported="true"
+            android:label="Mdroid AI"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".AiAgentActivity"
+            android:exported="false"
+            android:label="Mdroid AI Agent"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <provider
+            android:name=".OutputFileProvider"
+            android:authorities="com.mdroid.ai.output"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="Settings"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity
+            android:name=".SystemsActivity"
+            android:exported="false"
+            android:label="Systems"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity
+            android:name=".ToolCatalogActivity"
+            android:exported="false"
+            android:label="Tool Catalog"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity
+            android:name=".LocalWebActivity"
+            android:exported="false"
+            android:label="Local Web"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity
+            android:name=".TerminalActivity"
+            android:exported="false"
+            android:label="Mdroid AI"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+            <service
+            android:name=".AgentForegroundService"
+            android:exported="false" />
+        <service
+            android:name=".RemoteCliService"
+            android:exported="false" />
+        <activity
+            android:name=".SplitActivity"
+            android:exported="false"
+            android:label="Split View"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <receiver
+            android:name=".MdroidWidgetProvider"
+            android:exported="true"
+            android:label="Mdroid AI">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+        <receiver
+            android:name=".ScheduledTaskReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.mdroid.ai.SCHEDULED_TASK" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".PhoneAgentActivity"
+            android:exported="false"
+            android:label="Phone Agent"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity
+            android:name=".LiveCodingActivity"
+            android:exported="false"
+            android:label="Live Coding"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <service
+            android:name=".PhoneAgentService"
+            android:exported="true"
+            android:label="Mdroid AI Phone Agent"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/phone_agent_service" />
+        </service>
+    </application>
+</manifest>
