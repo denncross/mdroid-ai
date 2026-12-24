@@ -22,6 +22,12 @@ key, entered privately inside the app) and an internet connection.
 - UI language: English. Agent replies follow the language you type
   or speak.
 
+## Screenshots
+
+| Welcome | Build | Menu | Settings |
+| --- | --- | --- | --- |
+| ![Welcome](docs/screenshots/welcome.jpg) | ![What shall we build today](docs/screenshots/build.jpg) | ![Menu](docs/screenshots/menu.jpg) | ![Settings](docs/screenshots/settings.jpg) |
+
 ## Highlights
 
 ### Chat and styles
