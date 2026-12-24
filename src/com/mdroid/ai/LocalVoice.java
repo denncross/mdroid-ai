@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Speech-to-Text (resumable, SHA-256 checked), and it is
  * stored in app storage. Transcription runs the bundled
  * static whisper.cpp engine (libwhisper.so, arm64) on a
- * 16 kHz mono WAV recorded in-app. Malay and English,
+ * 16 kHz mono WAV recorded in-app, in supported languages,
  * language Auto by default.
  *
  * Provider API mode stays available in the same settings;
@@ -105,11 +105,34 @@ final class LocalVoice {
         return "local".equals(mode(ctx));
     }
 
-    /** auto / ms / en */
+    /** Saved language code, or "auto". Any previously
+     *  saved code keeps working after upgrades. */
     static String language(Context ctx) {
         String l = prefs(ctx).getString("stt_lang", "auto");
-        return ("ms".equals(l) || "en".equals(l)) ? l
-                : "auto";
+        if (l == null || l.trim().isEmpty()) return "auto";
+        return l.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Supported transcription language codes. */
+    static final String[][] LANGUAGES = {
+            {"en", "English"}, {"ms", "Bahasa Melayu"},
+            {"id", "Bahasa Indonesia"}, {"ar", "Arabic"},
+            {"bn", "Bengali"}, {"zh", "Chinese"},
+            {"nl", "Dutch"}, {"fr", "French"},
+            {"de", "German"}, {"hi", "Hindi"},
+            {"it", "Italian"}, {"ja", "Japanese"},
+            {"ko", "Korean"}, {"fa", "Persian"},
+            {"pl", "Polish"}, {"pt", "Portuguese"},
+            {"ru", "Russian"}, {"es", "Spanish"},
+            {"ta", "Tamil"}, {"th", "Thai"},
+            {"tr", "Turkish"}, {"ur", "Urdu"},
+            {"vi", "Vietnamese"}};
+
+    static String languageLabel(String code) {
+        for (String[] l : LANGUAGES) {
+            if (l[0].equals(code)) return l[1];
+        }
+        return code;
     }
 
     static void setLanguage(Context ctx, String lang) {
@@ -448,9 +471,9 @@ final class LocalVoice {
      * Runs on the caller's thread; call from background.
      *
      * v0.9: normalize first, then up to three passes
-     * before giving up — chosen language with a Malay
+     * before giving up — chosen language with a local
      * prompt and a less strict no-speech threshold, then
-     * forced Malay with beam search, then forced English.
+     * a beam-search retry, then forced English.
      * (Whisper discards a segment when its no-speech
      * probability is ABOVE --no-speech-thold, so raising
      * the threshold makes it less strict, not more.)
@@ -476,8 +499,8 @@ final class LocalVoice {
                 + ".wav");
         writeWav(prepared, normalize(samples));
         String chosen = language(ctx);
-        String malayPrompt = "Transkripsi bahasa Melayu "
-                + "dan Inggeris. Hai Mdroid, tolong buka "
+        String localPrompt = "Transkripsi percakapan ini "
+                + "dengan tepat. Hai Mdroid, tolong buka "
                 + "Chrome dan cari harga telefon.";
         // {language, prompt, noSpeechThold, logprobThold}
         String[][] passes;
@@ -485,16 +508,16 @@ final class LocalVoice {
             passes = new String[][]{
                     {"en", "", "0.85", "-2.0"},
                     {"en", "", "0.95", "-3.0"},
-                    {"ms", malayPrompt, "0.95", "-3.0"}};
-        } else if ("ms".equals(chosen)) {
+                    {"ms", localPrompt, "0.95", "-3.0"}};
+        } else if (!"auto".equals(chosen)) {
             passes = new String[][]{
-                    {"ms", malayPrompt, "0.85", "-2.0"},
-                    {"ms", malayPrompt, "0.95", "-3.0"},
+                    {chosen, localPrompt, "0.85", "-2.0"},
+                    {chosen, localPrompt, "0.95", "-3.0"},
                     {"en", "", "0.95", "-3.0"}};
         } else {
             passes = new String[][]{
-                    {"auto", malayPrompt, "0.85", "-2.0"},
-                    {"ms", malayPrompt, "0.95", "-3.0"},
+                    {"auto", localPrompt, "0.85", "-2.0"},
+                    {"ms", localPrompt, "0.95", "-3.0"},
                     {"en", "", "0.95", "-3.0"}};
         }
         String lastTail = "";
@@ -825,7 +848,7 @@ final class LocalVoice {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(activity, 90)));
         TextView note = new TextView(activity);
-        note.setText("Speak Malay or English. Local model "
+        note.setText("Speak in your language. Local model "
                 + "transcribes offline in this phone, no "
                 + "provider API. You check the text before "
                 + "sending.");

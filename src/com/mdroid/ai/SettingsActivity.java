@@ -935,7 +935,7 @@ public class SettingsActivity extends Activity {
         note(stt, "Local model: " + LocalVoice.MODEL_NAME
                 + " runs inside Mdroid AI. Download once "
                 + "(about 57 MB), then the mic transcribes "
-                + "offline in Malay and English. No provider "
+                + "offline in supported languages. No provider "
                 + "API, no API key, no credit, audio never "
                 + "leaves this phone. The model is not "
                 + "bundled in the APK.");
@@ -970,8 +970,10 @@ public class SettingsActivity extends Activity {
         note(stt, "Language:");
         LinearLayout sttLangRow = buttonRow(stt);
         String curLang = LocalVoice.language(this);
+        boolean otherLang = !"auto".equals(curLang)
+                && !"en".equals(curLang);
         String[][] langs = {{"auto", "Auto"},
-                {"ms", "Malay"}, {"en", "English"}};
+                {"en", "English"}};
         boolean firstLang = true;
         for (String[] lang : langs) {
             final String code = lang[0];
@@ -984,6 +986,35 @@ public class SettingsActivity extends Activity {
                     }), firstLang);
             firstLang = false;
         }
+        addToRow(sttLangRow, pillButton(
+                (otherLang ? "\u2713 " : "")
+                        + (otherLang
+                                ? LocalVoice.languageLabel(
+                                        curLang)
+                                : "More languages"),
+                otherLang, v -> {
+                    String[] names = new String[
+                            LocalVoice.LANGUAGES.length];
+                    for (int i = 0;
+                            i < LocalVoice.LANGUAGES.length;
+                            i++) {
+                        names[i] = LocalVoice.LANGUAGES[i][1];
+                    }
+                    new AlertDialog.Builder(this,
+                            getResources().getIdentifier(
+                                    "MdroidDialog", "style",
+                                    getPackageName()))
+                            .setTitle("Language")
+                            .setItems(names, (d, which) -> {
+                                LocalVoice.setLanguage(this,
+                                        LocalVoice.LANGUAGES[
+                                                which][0]);
+                                reopenSection(
+                                        "Speech-to-Text");
+                            })
+                            .setNegativeButton("Cancel", null)
+                            .show();
+                }), false);
         note(stt, "Stored inside Mdroid AI, works offline. "
                 + "Used by the mic in chat, Full Agent and "
                 + "Phone Agent when Local model is selected.");
@@ -1104,18 +1135,18 @@ public class SettingsActivity extends Activity {
                         + "for every agent line."
                 : "Chosen voice: " + chosen
                         + ". This one voice is pinned for "
-                        + "Malay and English lines, so it "
+                        + "every language, so it "
                         + "never switches.");
         LinearLayout avTestRow = buttonRow(avoice);
         addToRow(avTestRow, pillButton("Test voice", true,
                 v -> testAgentVoice()), true);
         note(avoice, "Uses your phone text-to-speech. "
-                + "No provider, no credit. If Malay sounds "
-                + "accented, install Malay voice data in "
-                + "Android Settings, Accessibility, "
+                + "No provider, no credit. If speech "
+                + "sounds accented, install voice data "
+                + "for your language in Android "
+                + "Settings, Accessibility, "
                 + "Text-to-speech output, gear next to "
-                + "the engine, Install voice data, "
-                + "Bahasa Melayu (Malaysia).");
+                + "the engine, Install voice data.");
 
         // MCP Servers: merged Agent Tools + MCP Servers sub-app
         LinearLayout tools = section(content, "🔌", "MCP Servers",
@@ -4454,13 +4485,14 @@ public class SettingsActivity extends Activity {
                         agentVoiceChosen.setText(
                                 "Chosen voice: " + chosen
                                 + ". This one voice is "
-                                + "pinned for Malay and "
-                                + "English lines, so it "
+                                + "pinned for every "
+                                + "language, so it "
                                 + "never switches.");
                     }
                 }));
         voice.init();
-        voice.test(true);
+        voice.test(!"en".equals(
+                LocalVoice.language(this)));
     }
 
     private void playLastRecording() {

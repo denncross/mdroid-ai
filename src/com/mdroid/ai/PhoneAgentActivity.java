@@ -67,7 +67,7 @@ public class PhoneAgentActivity extends Activity {
     private volatile boolean running;
     private volatile HttpURLConnection currentConn;
     private AgentVoice voice;
-    private boolean commandMalay;
+    private boolean commandLocalLang;
     private final Set<String> rejectedLabels = new HashSet<>();
     private int consecutiveEmptyScreens;
 
@@ -301,7 +301,7 @@ public class PhoneAgentActivity extends Activity {
         Button testVoice = rectButton("Test voice", false);
         testVoice.setOnClickListener(v -> {
             if (voice != null) {
-                voice.test(AgentVoice.looksMalay(
+                voice.test(AgentVoice.usesLocalLanguage(
                         commandInput.getText().toString()));
             }
         });
@@ -568,7 +568,7 @@ public class PhoneAgentActivity extends Activity {
         }
         running = true;
         answeredOnly = false;
-        commandMalay = AgentVoice.looksMalay(command);
+        commandLocalLang = AgentVoice.usesLocalLanguage(command);
         rejectedLabels.clear();
         consecutiveEmptyScreens = 0;
         PhoneAgentService.stopRequested = false;
@@ -579,7 +579,7 @@ public class PhoneAgentActivity extends Activity {
         });
         addLog(L("Task", "Arahan"), command, false);
         AgentSounds.start();
-        speak(commandMalay ? "Baik, saya buat sekarang."
+        speak(commandLocalLang ? "Baik, saya buat sekarang."
                 : "Okay, working on it.", true);
         new Thread(() -> agentLoop(command),
                 "phone-agent").start();
@@ -596,13 +596,13 @@ public class PhoneAgentActivity extends Activity {
     }
 
     /** Step text follows the command language. */
-    private String L(String english, String malay) {
-        return commandMalay ? malay : english;
+    private String L(String english, String localLang) {
+        return commandLocalLang ? localLang : english;
     }
 
     private void speak(String text, boolean priority) {
         if (voice != null) {
-            voice.speak(text, commandMalay, priority);
+            voice.speak(text, commandLocalLang, priority);
         }
     }
 
@@ -614,12 +614,11 @@ public class PhoneAgentActivity extends Activity {
         try {
             JSONArray messages = new JSONArray();
             String prompt = systemPrompt()
-                    + (commandMalay
-                            ? "\nArahan pengguna dalam Bahasa "
-                                    + "Melayu. Semua ayat dan "
-                                    + "ringkasan awak mesti dalam "
-                                    + "Bahasa Melayu, jangan guna "
-                                    + "English."
+                    + (commandLocalLang
+                            ? "\nThe command is not in "
+                                    + "English. Every sentence "
+                                    + "and summary must stay in "
+                                    + "the command's language."
                             : "\nThe command is in English. "
                                     + "Every sentence and "
                                     + "summary must be in "
@@ -736,7 +735,7 @@ public class PhoneAgentActivity extends Activity {
                                 + "apa-apa lagi ditekan."),
                         false);
                 AgentSounds.stop();
-                speak(commandMalay ? "Baik, saya berhenti."
+                speak(commandLocalLang ? "Baik, saya berhenti."
                         : "Okay, stopped.", true);
             } else if (failed) {
                 addLog(L("Could not finish", "Tak dapat siapkan"),
@@ -744,7 +743,7 @@ public class PhoneAgentActivity extends Activity {
                                 ? "Something went wrong."
                                 : finalMessage, true);
                 AgentSounds.error();
-                speak(commandMalay
+                speak(commandLocalLang
                         ? "Maaf, ada masalah. Saya berhenti."
                         : "Sorry, there was a problem. "
                                 + "I stopped.", true);
@@ -766,7 +765,7 @@ public class PhoneAgentActivity extends Activity {
 
     private String shortSummary(String message) {
         if (message == null || message.trim().isEmpty()) {
-            return commandMalay ? "Siap." : "Done.";
+            return commandLocalLang ? "Siap." : "Done.";
         }
         String clean = message.replaceAll("[#*_`>]", "")
                 .replaceAll("\\s+", " ").trim();
@@ -790,8 +789,7 @@ public class PhoneAgentActivity extends Activity {
                 + "to complete their command.\n"
                 + "Rules:\n"
                 + "- Reply in the same language as the command. "
-                + "Malay in, Malay out. English in, English "
-                + "out.\n"
+                + "Match the command language exactly.\n"
                 + "- Usually open the needed app first with "
                 + "phone_open_app, then phone_read_screen. "
                 + "After each action you get the new screen, "
@@ -867,7 +865,7 @@ public class PhoneAgentActivity extends Activity {
                     String app = args.optString("name", "");
                     service.updateBar("Opening app",
                             "Next: open " + app);
-                    speak(commandMalay
+                    speak(commandLocalLang
                             ? "Saya buka " + app + "."
                             : "Opening " + app + ".", false);
                     PhoneAgentService.Result r =
@@ -888,7 +886,7 @@ public class PhoneAgentActivity extends Activity {
                     service.updateBar("Typing",
                             "Next: type \"" + trimForLog(
                                     textToType) + "\"");
-                    speak(commandMalay
+                    speak(commandLocalLang
                             ? "Saya taip: "
                                     + shortText(textToType)
                             : "Typing: "
@@ -1079,7 +1077,7 @@ public class PhoneAgentActivity extends Activity {
         service.updateBar("Approval needed",
                 "Next: waiting for your choice");
         addLog(L("Approval needed", "Perlu approval"), detail, false);
-        speak(commandMalay ? "Saya perlukan approval awak."
+        speak(commandLocalLang ? "Saya perlukan approval awak."
                 : "I need your approval.", true);
         boolean approved = service.requestApproval(detail,
                 statusLine);

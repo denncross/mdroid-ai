@@ -89,11 +89,11 @@ public class AiAgentActivity extends Activity {
     private static final String[] AGENTS = {"Agent", "General Chat"};
     static final String LANGUAGE_RULE =
         "\n\nLanguage rule: reply in the language the user "
-        + "types. Malay in, Malay out. English in, English "
-        + "out. Short ambiguous greetings like \"oi\" or "
-        + "\"hi\" are Malay/English, never Portuguese. "
-        + "Only reply in Portuguese if the user clearly "
-        + "writes Portuguese sentences.";
+        + "types. Match the user's language exactly. "
+        + "Short ambiguous greetings like \"oi\" or "
+        + "\"hi\" keep the language of the conversation "
+        + "so far; never switch language on a greeting "
+        + "alone.";
     private static final String[] SYSTEM_PROMPTS = {
         "You are an AI agent and expert coding assistant running inside "
         + "an Ubuntu 24.04 terminal app on an Android phone (proot, "
@@ -162,7 +162,7 @@ public class AiAgentActivity extends Activity {
     private boolean ttsReady = false;
     // v0.8 Full Agent sound + voice (shared with Phone Agent)
     private AgentVoice agentVoice;
-    private boolean taskMalay = false;
+    private boolean taskLocalLang = false;
     private Button soundToggleButton;
     private Button voiceToggleButton;
     private File cameraFile;
@@ -265,12 +265,12 @@ public class AiAgentActivity extends Activity {
 
     /** Speak a major step in the task language. Short
      *  lines only; code/output/secrets are never spoken. */
-    private void narrate(String english, String malay,
+    private void narrate(String english, String localLang,
             boolean priority) {
-        String line = taskMalay ? malay : english;
+        String line = taskLocalLang ? localLang : english;
         LiveCodeStore.narration(line);
         if (agentVoice != null) {
-            agentVoice.speak(line, taskMalay, priority);
+            agentVoice.speak(line, taskLocalLang, priority);
         }
     }
 
@@ -1477,7 +1477,7 @@ public class AiAgentActivity extends Activity {
     /** Friendly progress label from the raw activity string. */
     private String progressLabel(String activity) {
         String label = progressLabelEn(activity);
-        if (!taskMalay) return label;
+        if (!taskLocalLang) return label;
         switch (label) {
             case "Thinking": return "Berfikir";
             case "Testing": return "Menguji";
@@ -3002,7 +3002,7 @@ public class AiAgentActivity extends Activity {
             }
             refreshAgentToggles();
             if (on && agentVoice != null) {
-                agentVoice.test(taskMalay);
+                agentVoice.test(taskLocalLang);
             }
         });
         LinearLayout.LayoutParams voiceLp =
@@ -5709,8 +5709,8 @@ public class AiAgentActivity extends Activity {
                 }
             }
         }
-        taskMalay = AgentVoice.looksMalay(lastUser);
-        LiveCodeStore.beginTask(lastUser, taskMalay);
+        taskLocalLang = AgentVoice.usesLocalLanguage(lastUser);
+        LiveCodeStore.beginTask(lastUser, taskLocalLang);
         AgentSounds.start();
         narrate("Okay, working on it.",
                 "Baik, saya buat sekarang.", true);
@@ -7541,9 +7541,9 @@ public class AiAgentActivity extends Activity {
             }
             pendingUserHistoryIndex = history.length() - 1;
         } catch (Exception ignored) { }
-        taskMalay = AgentVoice.looksMalay(text);
+        taskLocalLang = AgentVoice.usesLocalLanguage(text);
         LiveCodeStore.beginTask(display.toString(),
-                taskMalay);
+                taskLocalLang);
         AgentSounds.start();
         narrate("Okay, working on it.",
                 "Baik, saya buat sekarang.", true);
@@ -7952,7 +7952,7 @@ public class AiAgentActivity extends Activity {
                         + " \u00b7 " + toolName + " "
                         + args.toString());
                 AgentSounds.tool();
-                LiveCodeStore.step(taskMalay
+                LiveCodeStore.step(taskLocalLang
                         ? "Guna tool MCP" : "Using MCP tool",
                         "Running");
                 String result = owner.callTool(toolName, args);
@@ -7968,7 +7968,7 @@ public class AiAgentActivity extends Activity {
                 String path = args.optString("path", "");
                 addBubble("tool", "read_file " + path);
                 AgentSounds.tool();
-                LiveCodeStore.step(taskMalay
+                LiveCodeStore.step(taskLocalLang
                         ? "Baca " + baseName(path)
                         : "Reading " + baseName(path),
                         "Running");
@@ -7985,7 +7985,7 @@ public class AiAgentActivity extends Activity {
                 if (dir.isEmpty()) dir = "/root";
                 addBubble("tool", "search_code " + q);
                 AgentSounds.tool();
-                LiveCodeStore.step(taskMalay
+                LiveCodeStore.step(taskLocalLang
                         ? "Cari dalam code"
                         : "Searching code", "Running");
                 return runUbuntuCommand("grep -rn -- '"
@@ -7997,7 +7997,7 @@ public class AiAgentActivity extends Activity {
                 String url = args.optString("url", "");
                 addBubble("tool", "web_fetch " + url);
                 AgentSounds.tool();
-                LiveCodeStore.step(taskMalay
+                LiveCodeStore.step(taskLocalLang
                         ? "Ambil dari web" : "Fetching web",
                         "Running");
                 return runUbuntuCommand("curl -fsSL --max-time 25 '"
@@ -8020,7 +8020,7 @@ public class AiAgentActivity extends Activity {
                 addBubble("tool", name + " " + path);
                 AgentSounds.tool();
                 boolean writing = "write_file".equals(name);
-                LiveCodeStore.step(taskMalay
+                LiveCodeStore.step(taskLocalLang
                         ? (writing ? "Tulis " : "Edit ")
                                 + baseName(path)
                         : (writing ? "Writing " : "Editing ")
@@ -8152,7 +8152,7 @@ public class AiAgentActivity extends Activity {
             boolean testing = lowCmd.contains("test")
                     || lowCmd.startsWith("python")
                     || lowCmd.startsWith("node");
-            LiveCodeStore.step(taskMalay
+            LiveCodeStore.step(taskLocalLang
                     ? (installing ? "Install pakej"
                             : testing ? "Run test"
                                     : "Jalankan command")
@@ -8184,7 +8184,7 @@ public class AiAgentActivity extends Activity {
         AgentSounds.approval();
         narrate("I need your approval.",
                 "Saya perlukan approval awak.", true);
-        LiveCodeStore.step(taskMalay
+        LiveCodeStore.step(taskLocalLang
                 ? "Perlu approval" : "Approval needed",
                 "Running");
         CountDownLatch latch = new CountDownLatch(1);

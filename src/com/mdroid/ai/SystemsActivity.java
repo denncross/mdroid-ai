@@ -1460,9 +1460,10 @@ public class SystemsActivity extends Activity {
 
     private void translateScreen() {
         inputDialog("Text to translate", "text", "", text ->
-                providerCall("Translate this text. If it is Malay, "
-                        + "translate to English. If English, translate "
-                        + "to Malay. Translation only:\n" + text,
+                providerCall("Translate this text. If it is English, "
+                        + "translate it to the user's language. "
+                        + "Otherwise translate it to English. "
+                        + "Translation only:\n" + text,
                         r -> showText("Translate", r)));
     }
 

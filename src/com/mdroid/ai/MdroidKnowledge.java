@@ -45,7 +45,7 @@ final class MdroidKnowledge {
             + "typed.\n"
             + "- Local Voice: offline speech-to-text with "
             + "a Whisper Base model downloaded once "
-            + "in-app; mic works in Malay and English "
+            + "in-app; mic works in supported languages "
             + "with no provider API and audio stays on "
             + "the phone. Provider API transcription is "
             + "also available.\n"

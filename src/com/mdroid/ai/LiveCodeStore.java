@@ -70,7 +70,7 @@ final class LiveCodeStore {
 
     private static final Object LOCK = new Object();
     private static boolean running;
-    private static boolean malay;
+    private static boolean localLang;
     private static String task = "";
     private static String narration = "";
     private static String activePath = "";
@@ -131,8 +131,8 @@ final class LiveCodeStore {
         synchronized (LOCK) { return running; }
     }
 
-    static boolean isMalay() {
-        synchronized (LOCK) { return malay; }
+    static boolean isLocalLang() {
+        synchronized (LOCK) { return localLang; }
     }
 
     static String task() {
@@ -196,17 +196,17 @@ final class LiveCodeStore {
 
     // ------------------------------------------------ events
 
-    static void beginTask(String taskText, boolean isMalay) {
+    static void beginTask(String taskText, boolean isLocalLang) {
         synchronized (LOCK) {
             running = true;
-            malay = isMalay;
+            localLang = isLocalLang;
             task = taskText == null ? "" : taskText;
             narration = "";
             activePath = "";
             steps.clear();
             files.clear();
             terminal.setLength(0);
-            steps.add(new Step(isMalay
+            steps.add(new Step(isLocalLang
                     ? "Mula kerja" : "Starting task",
                     "Running"));
             changedLocked();
@@ -327,7 +327,7 @@ final class LiveCodeStore {
                             : ok ? "Done" : "Failed";
                 }
             }
-            steps.add(new Step(malay
+            steps.add(new Step(localLang
                     ? (stopped ? "Berhenti"
                             : ok ? "Siap" : "Ada masalah")
                     : (stopped ? "Stopped"
@@ -459,7 +459,7 @@ final class LiveCodeStore {
         try {
             JSONObject root = new JSONObject();
             root.put("task", cap(task, 500));
-            root.put("malay", malay);
+            root.put("localLang", localLang);
             root.put("narration", cap(narration, 300));
             root.put("activePath", activePath);
             root.put("terminal",
@@ -503,7 +503,7 @@ final class LiveCodeStore {
             }
             JSONObject root = new JSONObject(sb.toString());
             task = root.optString("task", "");
-            malay = root.optBoolean("malay", false);
+            localLang = root.optBoolean("localLang", false);
             narration = root.optString("narration", "");
             activePath = root.optString("activePath", "");
             terminal.setLength(0);

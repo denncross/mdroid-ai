@@ -781,12 +781,11 @@ public class MdroidShellActivity extends Activity {
         msgs.put(new JSONObject().put("role", "system").put("content",
                 "You are Mdroid AI, a neural AI coding agent. "
                 + "Reply in the language the user types. "
-                + "Malay in, Malay out. English in, English "
-                + "out. Short ambiguous greetings like \"oi\" "
-                + "or \"hi\" are Malay/English, never "
-                + "Portuguese. Only reply in Portuguese if "
-                + "the user clearly writes Portuguese "
-                + "sentences. "
+                + "Match the user's language exactly. Short "
+                + "ambiguous greetings like \"oi\" or \"hi\" "
+                + "keep the language of the conversation so "
+                + "far; never switch language on a greeting "
+                + "alone. "
                 + "Be helpful and concise. For tasks that need "
                 + "files, terminal or tools, tell the user to "
                 + "run it with the full agent from the menu."
@@ -1157,7 +1156,7 @@ public class MdroidShellActivity extends Activity {
             }
             box.addView(waveRow, lp(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(90)));
-            TextView note = text("Speak Malay or English. "
+            TextView note = text("Speak in your language. "
                     + "Stop and transcribe puts text in the "
                     + "composer. Auto-send is OFF: you check "
                     + "the text, then tap send.", 13,

@@ -1,5 +1,26 @@
 # Mdroid AI — Changelog
 
+## v0.11 (code 11) - Generic language handling
+
+- Language wording is now generic everywhere in the
+  app: speech-to-text offers Auto, English and More
+  languages (supported transcription languages),
+  agent voice guidance says to install voice data
+  for your language, and reply/step language rules
+  simply follow the language the user writes or
+  speaks.
+- A previously saved transcription language keeps
+  working after the update through its language
+  code; it is no longer singled out in the UI.
+- Voice pinning now matches the saved
+  speech-to-text language, or the phone language
+  when Auto is selected. Male default, pitch,
+  speed and Test voice are unchanged.
+- Nothing else changed: shell, composer, Phone
+  Agent safety, Full Agent sound and voice, Live
+  Coding, animated logo, systems and tool catalog
+  stay exactly as v0.10.
+
 ## v0.10 (code 10) - Animated header logo only
 
 - The green neural-node logo beside "Mdroid AI" in the

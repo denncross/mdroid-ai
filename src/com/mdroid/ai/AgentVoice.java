@@ -26,8 +26,9 @@ import java.util.Locale;
  * reported through the listener, speak() failures are
  * reported once with plain guidance, and a phone with no
  * TTS engine at all says so instead of failing silently.
- * Malay commands get Malay phrases with an ms-MY voice when
- * the phone has one, else a clean fallback note.
+ * Non-English commands get phrases in the command
+ * language with a matching voice when the phone has
+ * one, else a clean fallback note.
  */
 final class AgentVoice {
     interface Listener {
@@ -48,9 +49,9 @@ final class AgentVoice {
     private TextToSpeech tts;
     private volatile boolean ready;
     private volatile boolean initFailed;
-    private volatile boolean malayMissingReported;
+    private volatile boolean voiceDataMissingReported;
     private volatile Voice pinnedVoice;
-    private volatile boolean pinnedMalay;
+    private volatile boolean pinnedLocalVoice;
     private volatile boolean speakFailedReported;
     private volatile long lastSpokeMs;
     private final Deque<String[]> pending = new ArrayDeque<>();
@@ -100,7 +101,7 @@ final class AgentVoice {
     }
 
     /** Pitch multiplier. Male default is lower so a
-     *  female-only Malay voice still sounds male. */
+     *  female-only local voice still sounds male. */
     static float pitch(Context ctx) {
         try {
             float def = "male".equals(gender(ctx))
@@ -179,22 +180,19 @@ final class AgentVoice {
     }
 
     /**
-     * Score a voice for pinning: real Malay first (so
-     * Malay is never pronounced by an English voice),
-     * then the chosen gender, local over network, then
-     * quality. Host-tested logic.
+     * Score a voice for pinning: the user's preferred
+     * language first (so it is never pronounced by a
+     * voice for another language), then the chosen
+     * gender, local over network, then quality.
      */
     static int voiceScore(String lang, String country,
             String name, Set<String> features, int quality,
-            boolean networkRequired, String wantGender) {
+            boolean networkRequired, String wantGender,
+            String preferredLang) {
         int score = quality;
-        if ("ms".equals(lang)) {
+        if (preferredLang != null
+                && preferredLang.equals(lang)) {
             score += 10000;
-            if ("MY".equalsIgnoreCase(country)) {
-                score += 500;
-            }
-        } else if ("id".equals(lang)) {
-            score += 2000;
         } else if ("en".equals(lang)) {
             score += 1000;
         }
@@ -266,7 +264,7 @@ final class AgentVoice {
                             + "then set it in Android "
                             + "Settings, Accessibility, "
                             + "Text-to-speech output, and pick "
-                            + "Malay (Malaysia). Agent sound "
+                            + "your language. Agent sound "
                             + "still works.", true);
                 }
             });
@@ -287,12 +285,12 @@ final class AgentVoice {
     }
 
     /**
-     * Malay detection on the user command: strong Malay
-     * words count double, so short commands like "buka
-     * chrome" and mixed commands still land Malay, while
-     * plain English commands stay English.
+     * Local-language detection on the user command:
+     * common local words are matched, so short and
+     * mixed commands still land in the local language,
+     * while plain English commands stay English.
      */
-    static boolean looksMalay(String command) {
+    static boolean usesLocalLanguage(String command) {
         if (command == null) return false;
         String c = " " + command.toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z ]", " ") + " ";
@@ -312,7 +310,7 @@ final class AgentVoice {
         return score >= 1;
     }
 
-    void speak(String text, boolean malay, boolean priority) {
+    void speak(String text, boolean localLang, boolean priority) {
         try {
             if (text == null || text.trim().isEmpty()) return;
             if (!isEnabled(ctx)) return;
@@ -332,17 +330,17 @@ final class AgentVoice {
                         pending.pollFirst();
                     }
                     pending.addLast(new String[]{clean,
-                            malay ? "ms" : "en"});
+                            localLang ? "ms" : "en"});
                 }
                 init();
                 return;
             }
-            doSpeak(clean, malay);
+            doSpeak(clean, localLang);
         } catch (Exception ignored) { }
     }
 
     /** Test voice button: always tries, reports the result. */
-    void test(boolean malay) {
+    void test(boolean localLang) {
         if (!isEnabled(ctx)) {
             report("Agent voice is OFF. Turn it ON first.",
                     true);
@@ -353,14 +351,14 @@ final class AgentVoice {
             report("Voice is starting, one moment...",
                     false);
         }
-        speak(malay
+        speak(localLang
                 ? "Baik, saya buat sekarang. Suara agent "
                         + "berfungsi, dan saya boleh "
                         + "bercakap dengan jelas."
                 : "Okay, I will do it now. Agent voice "
                         + "is working, and I can speak "
                         + "clearly.",
-                malay, true);
+                localLang, true);
         if (ready) {
             report("Test voice sent to the phone speaker.",
                     false);
@@ -380,12 +378,28 @@ final class AgentVoice {
 
     /**
      * Pick ONE voice and pin it for every agent line,
-     * Malay and English, so the voice never switches
-     * male/female between calls. Prefers a real Malay
-     * voice of the chosen gender at the highest quality
-     * the engine lists; pitch covers engines whose Malay
-     * voice is female-only.
+     * in every language, so the voice never switches
+     * male/female between calls. Prefers a voice for
+     * the user's preferred language and chosen gender
+     * at the highest quality the engine lists; pitch
+     * covers engines whose local voice is female-only.
      */
+    /** Language the pinned voice should match: the
+     *  saved speech-to-text language when one is picked,
+     *  else the phone language. */
+    private String preferredLanguage() {
+        try {
+            String saved = LocalVoice.language(ctx);
+            if (saved != null && !"auto".equals(saved)
+                    && !saved.isEmpty()) {
+                return saved;
+            }
+        } catch (Exception ignored) { }
+        String device = Locale.getDefault().getLanguage();
+        return device == null || device.isEmpty()
+                ? "en" : device;
+    }
+
     private void selectAndPinVoice() {
         try {
             if (tts == null) return;
@@ -407,7 +421,7 @@ final class AgentVoice {
                             v.getName(), v.getFeatures(),
                             v.getQuality(),
                             v.isNetworkConnectionRequired(),
-                            want);
+                            want, preferredLanguage());
                     if (score > bestScore) {
                         bestScore = score;
                         best = v;
@@ -415,9 +429,9 @@ final class AgentVoice {
                 }
             }
             pinnedVoice = best;
-            pinnedMalay = best != null
-                    && "ms".equals(best.getLocale()
-                            .getLanguage());
+            pinnedLocalVoice = best != null
+                    && preferredLanguage().equals(
+                            best.getLocale().getLanguage());
             if (best != null) {
                 tts.setVoice(best);
                 String label = best.getName() + " ("
@@ -429,15 +443,16 @@ final class AgentVoice {
                         .apply();
             }
             applyPitchAndSpeed();
-            if (!pinnedMalay && !malayMissingReported) {
-                malayMissingReported = true;
-                report("No Malay voice data on this phone, "
-                        + "so Malay may sound accented. "
-                        + "Install it: Android Settings, "
-                        + "Accessibility, Text-to-speech "
-                        + "output, gear next to the engine, "
-                        + "Install voice data, Bahasa Melayu "
-                        + "(Malaysia).", true);
+            if (!pinnedLocalVoice && !voiceDataMissingReported) {
+                voiceDataMissingReported = true;
+                report("No voice data for your language "
+                        + "on this phone, so speech may "
+                        + "sound accented. Install voice "
+                        + "data for your language: Android "
+                        + "Settings, Accessibility, "
+                        + "Text-to-speech output, gear next "
+                        + "to the engine, Install voice "
+                        + "data.", true);
             }
         } catch (Exception ignored) { }
     }
@@ -450,7 +465,7 @@ final class AgentVoice {
         } catch (Exception ignored) { }
     }
 
-    private void doSpeak(String clean, boolean malay) {
+    private void doSpeak(String clean, boolean localLang) {
         try {
             if (tts == null) return;
             // Re-pin before every line: never setLanguage
