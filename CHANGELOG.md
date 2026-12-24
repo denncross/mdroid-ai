@@ -23,8 +23,8 @@
   gain-normalized (DC offset removed, peak raised,
   0.5 s silence padded both ends) before Whisper, then
   up to three passes run before giving up: chosen
-  language with a Malay initial prompt and a less
-  strict no-speech threshold, forced Malay with beam
+  language with a language initial prompt and a less
+  strict no-speech threshold, forced language with beam
   search and temperature fallback, then forced
   English. Non-speech markers like [BLANK_AUDIO] are
   dropped. If it still fails, the error shows the
@@ -40,15 +40,15 @@
   Agent, persisted. Uses your phone text-to-speech.
   No provider, no credit.
 - One pinned voice: Mdroid picks one TTS voice
-  (real Malay voice first, chosen gender, local over
+  (real voice for your language first, chosen gender, local over
   network, highest quality listed) and pins it for
-  every agent line, Malay and English, so the voice
+  every agent line in any supported language, so the voice
   never switches male/female between calls. If the
-  engine's Malay voice is female-only, the Male
-  choice lowers pitch so it sounds male. If no Malay
-  voice data is installed, the app says so plainly
+  engine's voice for your language is female-only, the Male
+  choice lowers pitch so it sounds male. If no voice
+  data for your language is installed, the app says so plainly
   with Install voice data steps instead of silently
-  pronouncing Malay with an English voice.
+  pronouncing your language with a mismatched voice.
 - Clearer speech: default speaking speed is slower
   (0.92), lines end as clean sentences, and agent
   sound effects duck while the agent is speaking so
@@ -73,8 +73,8 @@
   (about 57 MB, ggml-base-q5_1) downloads once inside
   the app with progress, resume after cancel or failure,
   size and SHA-256 check, stored size shown, Delete
-  model, Test microphone, language Auto (Malay/English)
-  / Malay / English. Real offline transcription with the
+  model, Test microphone, language Auto / your language
+  / English. Real offline transcription with the
   bundled whisper.cpp engine (arm64); the model is not
   bundled in the APK. Mic in normal chat, Full Agent and
   Phone Agent uses the local model in Local mode; if it
@@ -97,8 +97,7 @@
   the agent waits and auto re-reads the screen until the
   app is up before tapping; a failed or not-found tap
   re-reads with fresh elements and retries once cleanly;
-  step text follows the command language (Malay command,
-  Malay steps) in Phone Agent and Full Agent narration
+  step text follows the command language in Phone Agent and Full Agent narration
   and progress; Done and summary cards render markdown,
   no raw ** anywhere in the step log.
 - Voice robustness: TTS init status logged in Steps,
@@ -173,8 +172,7 @@
   narration with the phone's built-in text-to-speech
   (start, opening an app, typing your text, approval
   needed, done, stopped, error), in the command's
-  language; Malay commands use Malay phrases and an ms-MY
-  voice when available, with a clean fallback note in the
+  language, with a matching voice when available, with a clean fallback note in the
   step log. Screen contents are never read aloud. Stop
   silences voice immediately.
 - Kept: fresh shell (small capped composer, Square plus,
@@ -205,9 +203,9 @@
   the real failure instead of exit code 0, and a
   command-not-found result shows a failed status.
 - Language rule in shell and agent system prompts
-  (including custom agents): Malay in, Malay out;
-  English in, English out; short ambiguous greetings
-  like "oi" or "hi" are Malay/English, never
+  (including custom agents): reply in the language the
+  user writes; short ambiguous greetings
+  like "oi" or "hi" follow the chat language, never
   Portuguese unless the user clearly writes
   Portuguese sentences.
 - Model picker dialog (agent and Settings): own line

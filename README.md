@@ -20,7 +20,7 @@ key, entered privately inside the app) and an internet connection.
 - Latest version: **0.10** (versionCode 10)
 - Android: 7.0+ (minSdk 24), arm64 recommended
 - UI language: English. Agent replies follow the language you type
-  or speak (Malay and English are first-class).
+  or speak.
 
 ## Highlights
 
@@ -84,16 +84,16 @@ Safety is built in, not promised:
 - **Local Voice (speech-to-text, offline):** Settings →
   Speech-to-Text → Local model. Whisper Base (about 57 MB)
   downloads once inside the app (resumable, checksum-verified,
-  deletable), then the mic transcribes **offline** in Malay and
-  English in chat, Full Agent and Phone Agent. No provider API, no
+  deletable), then the mic transcribes **offline** in supported
+  languages in chat, Full Agent and Phone Agent. No provider API, no
   credit, audio never leaves the phone. A Provider API mode is
   also available if you prefer your provider's speech model.
 - **Agent Voice (text-to-speech):** Settings → Agent Voice —
   Male/Female choice, pitch and speed sliders, Test voice. One
   voice is pinned for all narration so it never switches
-  mid-task, and Malay is never silently pronounced with an English
-  voice: if Malay voice data is missing, the app tells you exactly
-  how to install it. Uses your phone's built-in text-to-speech;
+  mid-task, and your language is never silently pronounced with a
+  mismatched voice: if voice data for your language is missing, the
+  app tells you exactly how to install it. Uses your phone's built-in text-to-speech;
   no provider, no credit.
 
 ### Ubuntu terminal inside the APK
@@ -208,7 +208,7 @@ upstream projects.
 - Agent voice depends on your phone's text-to-speech engine and
   installed voice data; some ROMs ship with none.
 - Local Voice needs a one-time ~57 MB model download; Whisper Base
-  Malay accuracy is moderate and transcription takes a few seconds
+  accuracy varies by language and transcription takes a few seconds
   on older phones.
 - On-demand tools need internet once for their Ubuntu install, and
   heavy work (big compiles, video rendering) is slow in proot on a
