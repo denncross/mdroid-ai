@@ -1,5 +1,11 @@
 # Mdroid AI — Changelog
 
+## Unreleased
+
+- Mdroid AI is now open source under the MIT License
+  (see `LICENSE`). Documentation only; no app code
+  or version change.
+
 ## v0.11 (code 11) - Generic language handling
 
 - Language wording is now generic everywhere in the

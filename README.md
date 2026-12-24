@@ -224,6 +224,6 @@ v0.1 → v0.11.
 
 ## License
 
-No license has been chosen yet. Until a LICENSE file is added, all
-rights are reserved by the author; bundled third-party components
-keep their own licenses (see `native-libs/*-LICENSE.txt`).
+Mdroid AI is open source under the [MIT License](LICENSE).
+Bundled third-party components keep their own licenses (see
+`native-libs/*-LICENSE.txt`).
