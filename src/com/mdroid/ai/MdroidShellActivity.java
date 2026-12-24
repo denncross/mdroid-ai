@@ -789,7 +789,7 @@ public class MdroidShellActivity extends Activity {
                 + "Be helpful and concise. For tasks that need "
                 + "files, terminal or tools, tell the user to "
                 + "run it with the full agent from the menu."
-                + MdroidKnowledge.TEXT));
+                + MdroidKnowledge.text(this)));
         int from = Math.max(0, history.size() - 20);
         for (int i = from; i < history.size(); i++) {
             msgs.put(new JSONObject()

@@ -12,12 +12,12 @@ No Termux. No other apps. No root. The only things that come from
 outside are your own AI provider account (base URL, model and API
 key, entered privately inside the app) and an internet connection.
 
-> **Pre-release.** v0.11 is early software built and tested on a
+> **Pre-release.** v0.12 is early software built and tested on a
 > real phone, but expect rough edges. Read the honest limits below
 > before installing.
 
 - Package: `com.mdroid.ai`
-- Latest version: **0.11** (versionCode 11)
+- Latest version: **0.12** (versionCode 12)
 - Android: 7.0+ (minSdk 24), arm64 recommended
 - UI language: English. Agent replies follow the language you type
   or speak.
@@ -57,6 +57,8 @@ key, entered privately inside the app) and an internet connection.
   auto-open the file being written, real changes appear line by
   line (new lines green, changed lines amber), agent step timeline,
   Terminal / Diff / Files tabs with real output, Stop button.
+  The saved session can be cleared with the Clear button
+  (shown when idle); real files in Ubuntu are never deleted.
 - **Agent sound + voice**: clean generated tones for start, tool,
   approval, done and error, plus short spoken narration of major
   steps in your command language. Code, long output, passwords and
@@ -132,7 +134,7 @@ buttons:
 
 ## Install
 
-1. Download `Mdroid-AI-v0.11.apk` from the
+1. Download `Mdroid-AI-v0.12.apk` from the
    [Releases](../../releases) page (pre-release).
 2. Open it on your phone and allow installation from your browser
    or file manager if Android asks.
@@ -226,7 +228,7 @@ upstream projects.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history,
-v0.1 → v0.11.
+v0.1 → v0.12.
 
 ## License
 

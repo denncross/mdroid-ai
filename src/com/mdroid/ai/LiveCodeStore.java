@@ -190,7 +190,40 @@ final class LiveCodeStore {
     static boolean hasSession() {
         synchronized (LOCK) {
             return !steps.isEmpty() || !files.isEmpty()
-                    || terminal.length() > 0;
+                    || terminal.length() > 0
+                    || !narration.isEmpty();
+        }
+    }
+
+    /**
+     * Clear the saved Live Coding display session only
+     * (file tabs, diff, steps, terminal view, narration).
+     * Real files in Ubuntu are never touched. Refused
+     * while the agent is working so a running task can
+     * never be disturbed. The persisted copy is deleted,
+     * so the empty state survives reopening the screen
+     * or the app; the next task starts a fresh session.
+     *
+     * @return true when the session was cleared
+     */
+    static boolean clearSession() {
+        synchronized (LOCK) {
+            if (running) return false;
+            task = "";
+            narration = "";
+            activePath = "";
+            localLang = false;
+            steps.clear();
+            files.clear();
+            terminal.setLength(0);
+            File file = storeFile();
+            if (file != null && file.isFile()) {
+                // If the delete ever failed, overwrite with
+                // an empty session so nothing resurrects.
+                if (!file.delete()) saveLocked();
+            }
+            changedLocked();
+            return true;
         }
     }
 

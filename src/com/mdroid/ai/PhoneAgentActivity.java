@@ -823,7 +823,7 @@ public class PhoneAgentActivity extends Activity {
                 + "\n- If the command is a question that "
                 + "needs no phone control, just answer it "
                 + "in text without tools."
-                + MdroidKnowledge.TEXT;
+                + MdroidKnowledge.text(this);
     }
 
     // -------------------------------------------------- tools

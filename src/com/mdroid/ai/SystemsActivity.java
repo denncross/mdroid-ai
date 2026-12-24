@@ -1261,7 +1261,9 @@ public class SystemsActivity extends Activity {
 
     private void selfUpdate() {
         showText("Self Update",
-                "Mdroid AI v0.1 (code 1)\n\n"
+                "Mdroid AI "
+                + MdroidKnowledge.installedVersion(this)
+                + "\n\n"
                 + "No update server is built in, so this app cannot "
                 + "honestly check online yet. Install a newer "
                 + "Mdroid-AI APK over this one to update; "

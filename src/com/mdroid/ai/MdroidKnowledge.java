@@ -1,20 +1,55 @@
 package com.mdroid.ai;
 
+import android.content.Context;
+import android.content.pm.PackageInfo;
+
 /**
  * Mdroid AI self-knowledge for agent system prompts, so
- * "apa itu Mdroid AI, terangkan fungsi" is answered
- * accurately about this app, in the user's language.
- * Keep in sync with README feature list per version.
+ * questions about what Mdroid AI is and what it does are
+ * answered accurately about this app, in the user's
+ * language. The version is read from the installed APK
+ * at runtime, never hardcoded, so it can never go stale
+ * after an update. Keep the feature list in sync with
+ * the README.
  */
 final class MdroidKnowledge {
     private MdroidKnowledge() { }
 
-    static final String TEXT =
-            "\n\nAbout Mdroid AI (this app, version 0.8). "
+    /** Pure formatting, host-testable. */
+    static String formatVersion(String versionName,
+            long versionCode) {
+        String name = versionName == null
+                || versionName.trim().isEmpty()
+                ? "unknown" : versionName.trim();
+        return versionCode > 0
+                ? "version " + name + " (code "
+                        + versionCode + ")"
+                : "version " + name;
+    }
+
+    static String installedVersion(Context ctx) {
+        try {
+            PackageInfo info = ctx.getPackageManager()
+                    .getPackageInfo(ctx.getPackageName(), 0);
+            long code = android.os.Build.VERSION.SDK_INT
+                    >= 28 ? info.getLongVersionCode()
+                    : info.versionCode;
+            return formatVersion(info.versionName, code);
+        } catch (Exception e) {
+            return formatVersion(null, 0);
+        }
+    }
+
+    static String text(Context ctx) {
+        return "\n\nAbout Mdroid AI (this app, "
+            + installedVersion(ctx) + "). "
             + "When the user asks what Mdroid AI is or "
-            + "about its functions, answer from this, "
-            + "accurately and in their language:\n"
-            + "- Mdroid AI is a self-contained Android app "
+            + "about its functions or version, answer "
+            + "from this, accurately and in their "
+            + "language. The version above is the real "
+            + "installed version; never guess another:\n"
+            + "- Mdroid AI is a self-contained, open "
+            + "source (MIT License) Android app "
             + "(com.mdroid.ai) with an AI chat, a coding "
             + "Full Agent, Ubuntu 24.04 inside the phone "
             + "(proot, no root, no Termux, no other apps), "
@@ -35,7 +70,9 @@ final class MdroidKnowledge {
             + "(major steps spoken in the user's "
             + "language), and Live Coding to watch it "
             + "write code live with diff and terminal "
-            + "output.\n"
+            + "output; the saved Live Coding session can "
+            + "be cleared with its Clear button without "
+            + "deleting any real file.\n"
             + "- Phone Agent: the agent controls this "
             + "phone with Android Accessibility (read "
             + "screen, tap, type, scroll, Back, Home, "
@@ -45,18 +82,21 @@ final class MdroidKnowledge {
             + "typed.\n"
             + "- Local Voice: offline speech-to-text with "
             + "a Whisper Base model downloaded once "
-            + "in-app; mic works in supported languages "
-            + "with no provider API and audio stays on "
-            + "the phone. Provider API transcription is "
-            + "also available.\n"
+            + "in-app; the language picker offers Auto, "
+            + "English and More languages, the mic works "
+            + "in supported languages with no provider "
+            + "API and audio stays on the phone. Provider "
+            + "API transcription is also available.\n"
             + "- Privacy and safety: API keys stay in "
             + "the app's private storage, approvals gate "
             + "sensitive actions, Stop always works, "
             + "and screen text in Phone Agent goes only "
             + "to the user's own provider, like chat.\n"
             + "- Styles: Matrix AI default (black-green "
-            + "neural nodes) with 9 other switchable AI "
-            + "styles. English-only UI; agent replies "
-            + "follow the language the user types or "
-            + "speaks.";
+            + "neural nodes, animated header logo that "
+            + "pulses while the agent works) with 9 other "
+            + "switchable AI styles. English-only UI; "
+            + "agent replies follow the language the "
+            + "user types or speaks.";
+    }
 }

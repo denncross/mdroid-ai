@@ -1,6 +1,7 @@
 package com.mdroid.ai;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -41,6 +42,7 @@ public class LiveCodingActivity extends Activity {
             Looper.getMainLooper());
     private TextView liveText;
     private Button stopButton;
+    private Button clearButton;
     private LinearLayout fileTabs;
     private LinearLayout codeLayout;
     private ScrollView codeScroll;
@@ -169,6 +171,16 @@ public class LiveCodingActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         liveText = text("", 13, theme.accent, true);
         header.addView(liveText);
+        clearButton = rectButton("Clear", false);
+        clearButton.setTextSize(13);
+        LinearLayout.LayoutParams clearLp = lp(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
+        clearLp.leftMargin = dp(10);
+        clearButton.setLayoutParams(clearLp);
+        clearButton.setVisibility(View.GONE);
+        clearButton.setOnClickListener(
+                v -> confirmClearSession());
+        header.addView(clearButton);
         stopButton = rectButton("Stop", false);
         stopButton.setTextColor(Color.parseColor("#FF5A5A"));
         stopButton.setBackground(card(Color.TRANSPARENT, 6,
@@ -288,6 +300,59 @@ public class LiveCodingActivity extends Activity {
         setContentView(root);
     }
 
+    private void confirmClearSession() {
+        if (LiveCodeStore.isRunning()
+                || !LiveCodeStore.hasSession()) {
+            refresh();
+            return;
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(16), dp(20), dp(16));
+        TextView title = text("Clear Live Coding?", 17,
+                theme.text, true);
+        box.addView(title);
+        TextView body = text(
+                "This clears the saved Live Coding view "
+                + "only: file tabs, diff, steps and "
+                + "terminal. Your real files in Ubuntu "
+                + "are not deleted.", 14, theme.muted,
+                false);
+        body.setLineSpacing(0, 1.3f);
+        body.setPadding(0, dp(8), 0, dp(16));
+        box.addView(body);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button cancel = rectButton("Cancel", false);
+        row.addView(cancel, lp(0, dp(46), 1f));
+        Button clear = rectButton("Clear", true);
+        LinearLayout.LayoutParams clearLp = lp(0, dp(46),
+                1f);
+        clearLp.leftMargin = dp(8);
+        row.addView(clear, clearLp);
+        box.addView(row);
+        AlertDialog dialog = new AlertDialog.Builder(this,
+                getResources().getIdentifier(
+                        "MdroidDialog", "style",
+                        getPackageName()))
+                .setView(box).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        clear.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (LiveCodeStore.clearSession()) {
+                shownPath = "";
+                shownUpdatedMs = 0;
+                revealCount = Integer.MAX_VALUE;
+                panel = "terminal";
+                Toast.makeText(this,
+                        "Live Coding cleared",
+                        Toast.LENGTH_SHORT).show();
+            }
+            refresh();
+        });
+        dialog.show();
+    }
+
     private String baseName(String path) {
         int slash = path.lastIndexOf('/');
         return slash >= 0 ? path.substring(slash + 1) : path;
@@ -301,6 +366,11 @@ public class LiveCodingActivity extends Activity {
         liveText.setTextColor(running ? theme.accent
                 : theme.faint);
         stopButton.setVisibility(running
+                ? View.VISIBLE : View.GONE);
+        // Clear only when idle with a saved session, so
+        // it can never disturb a running task.
+        clearButton.setVisibility(!running
+                && LiveCodeStore.hasSession()
                 ? View.VISIBLE : View.GONE);
         diffTab.setText("Diff  +" + LiveCodeStore.totalAdded()
                 + " -" + LiveCodeStore.totalRemoved());
@@ -393,10 +463,8 @@ public class LiveCodingActivity extends Activity {
         LiveCodeStore.FileChange file = currentFile();
         if (file == null) {
             TextView empty = text(
-                    "No coding session yet.\n\nGive the Full "
-                    + "Agent a coding task, then open Live "
-                    + "Coding to watch it write code, run "
-                    + "commands and show every change.",
+                    "No coding session yet\n\nStart a task "
+                    + "in Full Agent to watch it code here.",
                     15, theme.muted, false);
             empty.setLineSpacing(0, 1.35f);
             codeLayout.addView(empty);

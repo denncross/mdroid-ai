@@ -7594,7 +7594,7 @@ public class AiAgentActivity extends Activity {
                             + custom;
                 }
                 systemPrompt += LANGUAGE_RULE;
-                systemPrompt += MdroidKnowledge.TEXT;
+                systemPrompt += MdroidKnowledge.text(this);
                 if (useTools) {
                     systemPrompt += skillsPromptSection();
                 }

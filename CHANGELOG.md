@@ -1,10 +1,35 @@
 # Mdroid AI — Changelog
 
-## Unreleased
+## v0.12 (code 12) - Clear Live Coding, true version
 
-- Mdroid AI is now open source under the MIT License
-  (see `LICENSE`). Documentation only; no app code
-  or version change.
+- Live Coding gains a small rectangular Clear button
+  in its header, beside the Idle status, shown only
+  when a saved session exists and the agent is not
+  working. Tapping it asks for confirmation first,
+  then clears only the saved Live Coding view (file
+  tabs, diff, steps, terminal and voice bar) to the
+  clean "No coding session yet" empty state. Real
+  files in Ubuntu are never touched, the cleared
+  state survives reopening, and the next task starts
+  a fresh session. While the agent is working, Clear
+  is hidden so a running task cannot be disturbed.
+- The agent now always knows the real installed
+  version: self-knowledge in chat, Full Agent and
+  Phone Agent reads versionName and versionCode from
+  the installed APK at runtime instead of a
+  hardcoded number, so "introduce yourself" can
+  never report a stale version after an update. The
+  Self Update screen shows the real version too.
+  Self-knowledge also now mentions the animated
+  header logo, the Auto / English / More languages
+  picker, the Live Coding Clear button and the MIT
+  open source license.
+- Mdroid AI is open source under the MIT License
+  (see `LICENSE`).
+- Nothing else changed: shell, composer, Phone Agent
+  safety, Full Agent sound and voice, Local Voice,
+  animated logo, systems and tool catalog stay
+  exactly as v0.11.
 
 ## v0.11 (code 11) - Generic language handling
 
