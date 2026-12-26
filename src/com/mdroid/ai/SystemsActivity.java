@@ -752,9 +752,12 @@ public class SystemsActivity extends Activity {
                 String resp = readAll(in);
                 if (code >= 200 && code < 300) {
                     JSONObject j = new JSONObject(resp);
-                    reply = j.getJSONArray("choices").getJSONObject(0)
-                            .getJSONObject("message")
-                            .optString("content", "(empty reply)");
+                    reply = ToolMarkup.clean(
+                            j.getJSONArray("choices")
+                                    .getJSONObject(0)
+                                    .getJSONObject("message")
+                                    .optString("content",
+                                            "(empty reply)"));
                     JSONObject usage = j.optJSONObject("usage");
                     if (usage != null) {
                         long total = usage.optLong("total_tokens", 0);
@@ -1272,9 +1275,11 @@ public class SystemsActivity extends Activity {
                 String resp = readAll(code >= 200 && code < 300
                         ? c.getInputStream() : c.getErrorStream());
                 reply = code >= 200 && code < 300
-                        ? new JSONObject(resp).getJSONArray("choices")
-                                .getJSONObject(0).getJSONObject("message")
-                                .optString("content", "(empty)")
+                        ? ToolMarkup.clean(new JSONObject(resp)
+                                .getJSONArray("choices")
+                                .getJSONObject(0)
+                                .getJSONObject("message")
+                                .optString("content", "(empty)"))
                         : ProviderErrors.cleanHttp(code, resp);
             } catch (Exception e) {
                 reply = ProviderErrors.cleanException(e);

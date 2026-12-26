@@ -65,7 +65,7 @@ final class ChatMeta {
             return String.format(Locale.US, "%.1fs", s);
         }
         long m = (long) (s / 60);
-        return m + "m " + Math.round(s - m * 60) + "s";
+        return m + "m" + Math.round(s - m * 60) + "s";
     }
 
     static long tokensPerSecond(long outTokens, long ms) {
@@ -77,9 +77,24 @@ final class ChatMeta {
         return String.format(Locale.US, "%,d", n);
     }
 
-    /** Final stats line under an assistant answer, e.g.
-     *  "6:11 PM · 9.2s · In 1,240 · Out 386 ·
-     *  Total 1,626 · 42 tok/s" (+ " · estimate"). */
+    /** Compact count: 819, 11.4k, 101.4k, 1.2M. */
+    static String compact(long n) {
+        if (n < 1000) return String.valueOf(n);
+        if (n < 1000000) {
+            return trim1(n / 1000.0) + "k";
+        }
+        return trim1(n / 1000000.0) + "M";
+    }
+
+    private static String trim1(double v) {
+        String s = String.format(Locale.US, "%.1f", v);
+        return s.endsWith(".0")
+                ? s.substring(0, s.length() - 2) : s;
+    }
+
+    /** Final stats line under an assistant answer, short
+     *  enough for one line, e.g. "6:26 PM \u00b7 5m7s \u00b7
+     *  In 101.4k Out 11.4k \u00b7 92 tok/s" (+ " est."). */
     static String statsLine(long ts, long durationMs,
             long inTokens, long outTokens, boolean estimate) {
         return statsLine(ts, durationMs, durationMs,
@@ -91,23 +106,21 @@ final class ChatMeta {
             boolean estimate) {
         StringBuilder sb = new StringBuilder();
         String time = formatTime(ts);
-        if (!time.isEmpty()) sb.append(time).append(" · ");
+        if (!time.isEmpty()) sb.append(time).append(" \u00b7 ");
         sb.append(formatDuration(durationMs));
-        sb.append(" · In ").append(group(inTokens));
-        sb.append(" · Out ").append(group(outTokens));
-        sb.append(" · Total ")
-                .append(group(inTokens + outTokens));
+        sb.append(" \u00b7 In ").append(compact(inTokens));
+        sb.append(" Out ").append(compact(outTokens));
         long tps = tokensPerSecond(outTokens, genMs);
-        if (tps > 0) sb.append(" · ").append(tps)
+        if (tps > 0) sb.append(" \u00b7 ").append(tps)
                 .append(" tok/s");
-        if (estimate) sb.append(" · estimate");
+        if (estimate) sb.append(" est.");
         return sb.toString();
     }
 
     /** Live streaming label for the thinking row. */
     static String liveLabel(long outTokens, long elapsedMs) {
         long tps = tokensPerSecond(outTokens, elapsedMs);
-        return "Streaming · Out ~" + group(outTokens)
+        return "Streaming \u00b7 Out ~" + compact(outTokens)
                 + (tps > 0 ? " · " + tps + " tok/s" : "");
     }
 }

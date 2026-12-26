@@ -646,6 +646,7 @@ public class PhoneAgentActivity extends Activity {
                 service.updateBar("Thinking",
                         "Next: choosing the next step");
                 JSONObject message = callModel(messages);
+                AiAgentActivity.normalizeMarkupToolCalls(message);
                 JSONArray calls = message
                         .optJSONArray("tool_calls");
                 String content = message.isNull("content")
@@ -845,8 +846,9 @@ public class PhoneAgentActivity extends Activity {
             return fatalMessage;
         }
         JSONObject fn = call.optJSONObject("function");
-        String name = fn == null ? ""
-                : fn.optString("name", "");
+        String name = fn == null || fn.isNull("name") ? ""
+                : ToolMarkup.cleanToolName(
+                        fn.optString("name", ""));
         JSONObject args = new JSONObject();
         try {
             Object raw = fn == null ? null

@@ -14,7 +14,7 @@ ANDROID_JAR="$SDK/platforms/android-34/android.jar"
 OUT="$PWD/build"
 APK_UNSIGNED="$OUT/mdroid-ai-unsigned.apk"
 APK_ALIGNED="$OUT/mdroid-ai-aligned.apk"
-APK_FINAL="${APK_OUT:-$PWD/Mdroid-AI-v0.17.apk}"
+APK_FINAL="${APK_OUT:-$PWD/Mdroid-AI-v0.18.apk}"
 KEYSTORE="${KEYSTORE:-$OUT/release.keystore}"
 KS_PASS="${KEYSTORE_PASSWORD:-android}"
 

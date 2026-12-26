@@ -1,5 +1,40 @@
 # Mdroid AI — Changelog
 
+## v0.18 (code 19) - DSML tool-call fix, compact chat
+
+New:
+- Markup tool-call parser: providers that emit tool
+  calls as text markup (DSML calls/invoke/parameter,
+  Anthropic-style invoke, Qwen function, JSON
+  tool_call) now have them converted to real tool
+  calls — multiple invokes, typed parameters — and
+  run through the normal approval flow and agent
+  loop, in chat and Phone Agent. The raw markup is
+  stripped from the visible reply and from history
+  sent back to the provider; old leaked markup in
+  saved chats displays as clean text only.
+
+Bug fixes:
+- DSML tool calls leaked into the chat bubble as raw
+  text and never executed (for example a run_bash
+  mkdir command), so the requested file was never
+  created. Fixed by the parser above.
+- Stats line wrapped with tok/s alone on a second
+  line; it is now short enough for one line, e.g.
+  "6:26 PM \u00b7 5m7s \u00b7 In 101.4k Out 11.4k \u00b7
+  92 tok/s".
+- Streaming tool calls could become "Unknown tool:
+  run_bashnullnull..." when later stream chunks sent
+  a JSON-null tool name, which was appended as the
+  literal text "null" and the tool never ran. Null
+  name/id/arguments pieces are now treated as absent,
+  and already-corrupted tool names are repaired, in
+  chat and Phone Agent.
+- Large empty gaps between bubbles and stats lines
+  clipped under the MODEL bar: message spacing,
+  bubble padding, date divider and thinking row are
+  compacted, and the time/stats line is single-line.
+
 ## v0.17 (code 17) - Scroll box, token speed, time, copy menu
 
 New:

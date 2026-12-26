@@ -1155,6 +1155,12 @@ public class AiAgentActivity extends Activity {
                     addBubble("user", bubbleText(content),
                             msg.optLong("_ts", 0), null);
                 } else if ("assistant".equals(role)) {
+                    if (ToolMarkup.hasMarkup(content)) {
+                        // Old leaked markup: show clean text
+                        // only, never execute from history.
+                        content = ToolMarkup.parse(content)
+                                .cleanText;
+                    }
                     if (!content.trim().isEmpty()) {
                         addBubble("assistant", bubbleText(content),
                                 msg.optLong("_ts", 0),
@@ -1168,9 +1174,16 @@ public class AiAgentActivity extends Activity {
                                     : calls.optJSONObject(j)
                                             .optJSONObject("function");
                             if (fn == null) continue;
-                            String name = fn.optString("name", "");
-                            String args =
-                                    fn.optString("arguments", "{}");
+                            String name = ToolMarkup
+                                    .cleanToolName(
+                                            fn.isNull("name") ? ""
+                                                    : fn.optString(
+                                                            "name",
+                                                            ""));
+                            String args = fn.isNull("arguments")
+                                    ? "{}"
+                                    : fn.optString("arguments",
+                                            "{}");
                             args = cleanToolCallText(name, args);
                             addBubble("tool", args);
                         }
@@ -2953,7 +2966,7 @@ row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
                 new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         dp(40));
-        modelLp.setMargins(dp(12), dp(0), dp(12), dp(6));
+        modelLp.setMargins(dp(12), dp(0), dp(12), dp(2));
         root.addView(modelBar, modelLp);
 
         // Hidden state holders (commands / MCP on-off live in
@@ -2980,7 +2993,7 @@ row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
         chatScroll.setVerticalScrollBarEnabled(false);
         chatLayout = new LinearLayout(this);
         chatLayout.setOrientation(LinearLayout.VERTICAL);
-        chatLayout.setPadding(dp(18), dp(10), dp(18), dp(12));
+        chatLayout.setPadding(dp(14), dp(4), dp(14), dp(8));
         chatScroll.addView(chatLayout,
                 new ScrollView.LayoutParams(
                         ScrollView.LayoutParams.MATCH_PARENT,
@@ -3041,7 +3054,7 @@ row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
         // Progress while busy
         progressLayout = new LinearLayout(this);
         progressLayout.setOrientation(LinearLayout.VERTICAL);
-        progressLayout.setPadding(dp(18), dp(8), dp(18), dp(2));
+        progressLayout.setPadding(dp(14), dp(4), dp(14), dp(2));
         progressLayout.setVisibility(View.GONE);
         LinearLayout progressRow = new LinearLayout(this);
         progressRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -3700,7 +3713,7 @@ UiFx.styleButton(sendButton, true);
                                         .MATCH_PARENT,
                                 LinearLayout.LayoutParams
                                         .WRAP_CONTENT);
-                cardLp.topMargin = dp(compactDensity ? 5 : 9);
+                cardLp.topMargin = dp(compactDensity ? 4 : 6);
                 cardLp.rightMargin = dp(24);
                 cardView.setLayoutParams(cardLp);
                 chatLayout.addView(cardView);
@@ -3733,14 +3746,14 @@ UiFx.styleButton(sendButton, true);
             boolean compact = "compact".equals(
                     prefs().getString("bubble_density",
                             "comfortable"));
-            t.setLineSpacing(0, compact ? 1.15f : 1.3f);
-            t.setPadding(dp(compact ? 11 : 15),
-                    dp(compact ? 6 : 11), dp(compact ? 11 : 15),
-                    dp(compact ? 6 : 11));
+            t.setLineSpacing(0, compact ? 1.12f : 1.22f);
+            t.setPadding(dp(compact ? 11 : 14),
+                    dp(compact ? 5 : 8), dp(compact ? 11 : 14),
+                    dp(compact ? 5 : 8));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = dp(compact ? 5 : 9);
+            lp.topMargin = dp(compact ? 4 : 6);
             if ("user".equals(role)) {
                 // Neon Outline bubble: dark fill, accent
                 // outline + glow (Appearance accent).
@@ -3884,9 +3897,11 @@ UiFx.styleButton(sendButton, true);
     private TextView metaView(String text, boolean end) {
         TextView meta = new TextView(this);
         meta.setText(text);
-        meta.setTextSize(11.5f);
+        meta.setTextSize(11f);
+        meta.setSingleLine(true);
+        meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
         meta.setTextColor(Color.parseColor("#7FB89A"));
-        meta.setPadding(dp(6), dp(3), dp(6), 0);
+        meta.setPadding(dp(6), dp(2), dp(6), 0);
         LinearLayout.LayoutParams lp =
                 new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -3915,8 +3930,8 @@ UiFx.styleButton(sendButton, true);
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
-        lp.topMargin = dp(14);
-        lp.bottomMargin = dp(2);
+        lp.topMargin = dp(8);
+        lp.bottomMargin = dp(0);
         div.setLayoutParams(lp);
         chatLayout.addView(div);
     }
@@ -7949,9 +7964,16 @@ UiFx.styleButton(sendButton, true);
                                 : old ? RequestShrink
                                         .OLD_MESSAGE_MAX
                                         : 20000;
+                        String text = (String) content;
+                        if ("assistant".equals(
+                                copy.optString("role"))
+                                && ToolMarkup.hasMarkup(text)) {
+                            text = ToolMarkup.parse(text)
+                                    .cleanText;
+                        }
                         copy.put("content",
                                 RequestShrink.compress(
-                                        (String) content, max));
+                                        text, max));
                     }
                     msgs.put(copy);
                 }
@@ -7992,6 +8014,7 @@ UiFx.styleButton(sendButton, true);
                 }
                 JSONObject message = resp.getJSONArray("choices").getJSONObject(0)
                         .getJSONObject("message");
+                normalizeMarkupToolCalls(message);
                 final long assistantTs =
                         System.currentTimeMillis();
                 try {
@@ -8303,11 +8326,79 @@ UiFx.styleButton(sendButton, true);
         }
     }
 
+    /** Some providers emit tool calls as text markup
+     *  (DSML invoke etc.) instead of structured tool_calls.
+     *  Convert to real tool calls and strip the markup so
+     *  it never shows in a bubble; approval flow and the
+     *  agent loop then run exactly as for native calls. */
+    static void normalizeMarkupToolCalls(JSONObject message) {
+        try {
+            String content = message.isNull("content") ? ""
+                    : message.optString("content", "");
+            // Repair structured calls too: JSON-null delta
+            // pieces may have corrupted name/id/arguments.
+            JSONArray existing =
+                    message.optJSONArray("tool_calls");
+            if (existing != null) {
+                for (int i = 0; i < existing.length(); i++) {
+                    JSONObject call =
+                            existing.optJSONObject(i);
+                    if (call == null) continue;
+                    if (call.isNull("id")
+                            || call.optString("id", "")
+                                    .isEmpty()
+                            || "null".equals(call
+                                    .optString("id", ""))) {
+                        call.put("id", "call_" + i);
+                    }
+                    JSONObject fn =
+                            call.optJSONObject("function");
+                    if (fn != null) {
+                        fn.put("name", ToolMarkup
+                                .cleanToolName(fn.isNull("name")
+                                        ? "" : fn.optString(
+                                                "name", "")));
+                        if (fn.isNull("arguments")) {
+                            fn.put("arguments", "{}");
+                        }
+                    }
+                }
+            }
+            if (!ToolMarkup.hasMarkup(content)) return;
+            ToolMarkup.Result r = ToolMarkup.parse(content);
+            message.put("content", r.cleanText);
+            if (r.calls.isEmpty()) return;
+            JSONArray arr = message.optJSONArray("tool_calls");
+            if (arr == null) {
+                arr = new JSONArray();
+                message.put("tool_calls", arr);
+            }
+            for (int i = 0; i < r.calls.size(); i++) {
+                ToolMarkup.Call c = r.calls.get(i);
+                arr.put(new JSONObject()
+                        .put("id", "call_markup_"
+                                + System.currentTimeMillis()
+                                + "_" + i)
+                        .put("type", "function")
+                        .put("function", new JSONObject()
+                                .put("name", c.name)
+                                .put("arguments",
+                                        c.argumentsJson)));
+            }
+            LogBuffer.log("agent", "Markup tool calls converted: "
+                    + r.calls.size());
+        } catch (Exception ignored) { }
+    }
+
     private String handleToolCall(JSONObject call) {
         try {
             JSONObject fn = call.getJSONObject("function");
-            String name = fn.optString("name", "");
-            JSONObject args = new JSONObject(fn.optString("arguments", "{}"));
+            String name = ToolMarkup.cleanToolName(
+                    fn.isNull("name") ? ""
+                            : fn.optString("name", ""));
+            JSONObject args = new JSONObject(
+                    fn.isNull("arguments") ? "{}"
+                            : fn.optString("arguments", "{}"));
             if (name.startsWith("mcp__")) {
                 McpClient owner = mcpToolOwners.get(name);
                 String toolName = mcpToolNames.get(name);
@@ -9409,9 +9500,13 @@ UiFx.styleButton(sendButton, true);
                         JSONObject cur = calls.get(idx);
                         if (cur == null) {
                             cur = new JSONObject()
-                                    .put("id", tc.optString(
-                                            "id", "call_"
-                                                    + idx))
+                                    .put("id", tc.isNull("id")
+                                            || tc.optString("id", "")
+                                                    .isEmpty()
+                                            || "null".equals(tc
+                                                    .optString("id", ""))
+                                            ? "call_" + idx
+                                            : tc.optString("id"))
                                     .put("type", "function")
                                     .put("function",
                                             new JSONObject()
@@ -9420,8 +9515,11 @@ UiFx.styleButton(sendButton, true);
                                                     ""));
                             calls.put(idx, cur);
                         }
-                        if (!tc.optString("id", "")
-                                .isEmpty()) {
+                        if (!tc.isNull("id")
+                                && !tc.optString("id", "")
+                                        .isEmpty()
+                                && !"null".equals(tc
+                                        .optString("id", ""))) {
                             cur.put("id",
                                     tc.optString("id"));
                         }
@@ -9430,16 +9528,17 @@ UiFx.styleButton(sendButton, true);
                         if (fn != null) {
                             JSONObject curFn = cur
                                     .getJSONObject("function");
-                            String name = fn.optString(
-                                    "name", "");
-                            if (!name.isEmpty()) {
-                                curFn.put("name",
-                                        curFn.optString(
-                                                "name", "")
-                                                + name);
-                            }
-                            String args = fn.optString(
-                                    "arguments", "");
+                            String name = fn.isNull("name")
+                                    ? "" : fn.optString(
+                                            "name", "");
+                            curFn.put("name",
+                                    ToolMarkup.appendNamePiece(
+                                            curFn.optString(
+                                                    "name", ""),
+                                            name));
+                            String args = fn.isNull("arguments")
+                                    ? "" : fn.optString(
+                                            "arguments", "");
                             if (!args.isEmpty()) {
                                 curFn.put("arguments",
                                         curFn.optString(

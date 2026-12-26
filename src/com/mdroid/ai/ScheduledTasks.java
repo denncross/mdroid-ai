@@ -352,8 +352,8 @@ class ScheduledTaskReceiver extends BroadcastReceiver {
                         .apply();
             }
         } catch (Exception ignored) { }
-        return resp.getJSONArray("choices")
+        return ToolMarkup.clean(resp.getJSONArray("choices")
                 .getJSONObject(0).getJSONObject("message")
-                .optString("content", "(empty reply)");
+                .optString("content", "(empty reply)"));
     }
 }

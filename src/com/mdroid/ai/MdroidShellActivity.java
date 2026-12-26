@@ -511,7 +511,8 @@ public class MdroidShellActivity extends Activity {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
                 String role = o.optString("role", "assistant");
-                String body = o.optString("content", "");
+                String body = ToolMarkup.clean(
+                        o.optString("content", ""));
                 if (!body.isEmpty()) {
                     history.add(new String[]{role, body});
                     addBubble(role, body);
@@ -830,6 +831,7 @@ public class MdroidShellActivity extends Activity {
         String content = j.getJSONArray("choices")
                 .getJSONObject(0).getJSONObject("message")
                 .optString("content", "").trim();
+        content = ToolMarkup.clean(content);
         return content.isEmpty() ? "(empty reply)" : content;
     }
 
