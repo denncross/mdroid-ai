@@ -12,12 +12,12 @@ No Termux. No other apps. No root. The only things that come from
 outside are your own AI provider account (base URL, model and API
 key, entered privately inside the app) and an internet connection.
 
-> **Pre-release.** v0.16 is early software built and tested on a
+> **Pre-release.** v0.17 is early software built and tested on a
 > real phone, but expect rough edges. Read the honest limits below
 > before installing.
 
 - Package: `com.mdroid.ai`
-- Latest version: **0.16** (versionCode 16)
+- Latest version: **0.17** (versionCode 17)
 - Android: 7.0+ (minSdk 24), arm64 recommended
 - UI language: English. Agent replies follow the language you type
   or speak.
@@ -65,6 +65,16 @@ key, entered privately inside the app) and an internet connection.
   bottom panels rise, dialogs zoom, buttons dip when
   pressed. Systems has category tabs (Core, Power, More,
   Pro, Repair) with search and compact outline rows.
+- **Chat meta (v0.17):** long answers sit in a
+  fixed-height box that scrolls inside, with Expand for
+  the full text. Replies stream with a live output
+  token counter and tok/s in the thinking row; under
+  each answer: time, duration, input/output/total
+  tokens and tok/s (provider usage when sent, otherwise
+  labelled estimate). Timestamps under bubbles with a
+  date divider when the day changes, saved in chat
+  history. Long-press any bubble or card for Copy,
+  Select text, Share and Speak.
 - **Voice input modes:** Phone speech (phone speech
   recognition), Local model (offline Whisper Base) or
   Provider API, chosen in Settings, Speech-to-Text.
@@ -159,7 +169,7 @@ buttons:
 
 ## Install
 
-1. Download `Mdroid-AI-v0.16.apk` from the
+1. Download `Mdroid-AI-v0.15.apk` from the
    [Releases](../../releases) page (pre-release).
 2. Open it on your phone and allow installation from your browser
    or file manager if Android asks.
@@ -253,7 +263,7 @@ upstream projects.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history,
-v0.1 → v0.16.
+v0.1 → v0.15.
 
 ## License
 

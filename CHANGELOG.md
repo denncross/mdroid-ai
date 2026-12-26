@@ -1,5 +1,38 @@
 # Mdroid AI — Changelog
 
+## v0.17 (code 17) - Scroll box, token speed, time, copy menu
+
+New:
+- Long answers Scroll In Box: assistant answers over
+  about 900 characters or 18 lines sit in a
+  fixed-height neon box that scrolls inside, with a
+  scrollbar and an Expand button for the full text.
+  Short answers keep the normal bubble. Dragging
+  inside the box scrolls the box, not the chat.
+- Token Live Speed: replies now stream; the thinking
+  row shows a live output token counter and tok/s
+  while streaming. Under the final answer: input,
+  output and total tokens plus tok/s, summed across
+  agent rounds. Provider-reported usage is used when
+  sent; otherwise the numbers are a labelled estimate.
+  Providers that reject streaming fall back to a
+  plain request automatically.
+- Chat Time + Duration: timestamp under user and
+  assistant bubbles, assistant stats line combines
+  time, turn duration and token speed, and a date
+  divider appears when the day changes. Timestamps
+  and stats are saved in chat history; older chats
+  without them open normally.
+- Copy text Long Press Menu: long-press any bubble
+  or tool card for Copy, Select text, Share and
+  Speak (user bubbles also Edit & resend). Copy
+  shows a Copied toast; code stays raw.
+
+Bug fixes:
+- Chat text could not be copied in v0.16; the
+  long-press menu above fixes it everywhere,
+  including tool cards and expanded long answers.
+
 ## v0.16 (code 16) - Neon bubble, Mdroid answers, compact drawer
 
 New:

@@ -217,6 +217,15 @@ public class AiAgentActivity extends Activity {
     private int pendingUserHistoryIndex = -1;
     private View resumeCard = null;
     private long loopStartMs = 0;
+    // v0.17 chat meta: timestamps, token stats, live speed
+    private long lastBubbleDay = -1;
+    private TextView lastAssistantMeta = null;
+    private JSONObject lastAssistantMsg = null;
+    private volatile long turnInTokens = 0;
+    private volatile long turnOutTokens = 0;
+    private volatile long turnGenMs = 0;
+    private volatile boolean turnEstimate = false;
+    private volatile boolean turnCounted = false;
     private final java.util.Set<String> shownMedia =
             new java.util.HashSet<>();
 
@@ -1143,11 +1152,13 @@ public class AiAgentActivity extends Activity {
                         : msg.optString("content", "");
                 if ("user".equals(role)
                         && !content.trim().isEmpty()) {
-                    addBubble("user", bubbleText(content));
+                    addBubble("user", bubbleText(content),
+                            msg.optLong("_ts", 0), null);
                 } else if ("assistant".equals(role)) {
                     if (!content.trim().isEmpty()) {
-                        addBubble("assistant",
-                                bubbleText(content));
+                        addBubble("assistant", bubbleText(content),
+                                msg.optLong("_ts", 0),
+                                msg.optString("_stats", null));
                     }
                     JSONArray calls = msg.optJSONArray("tool_calls");
                     if (calls != null) {
@@ -1381,8 +1392,7 @@ public class AiAgentActivity extends Activity {
     /** Display-only crop for long tool/command/MCP bubbles:
      *  first ~5 lines + blue "\u22ef N more lines". The exit
      *  code line of a result stays visible. Stored history and
-     *  API context keep the full text; the card copy
-   *  icon copies it. */
+     *  API context keep the full text; long-press copies it. */
     private CharSequence compactToolText(String text) {
         if (text == null) return "";
         String[] lines = text.split("\n", -1);
@@ -1410,10 +1420,10 @@ public class AiAgentActivity extends Activity {
                 - (exitLine != null && total - 1 >= shown ? 1 : 0);
         String more = hidden > 0
                 ? "\u22ef " + hidden + " more lines"
-                        + " \u00b7 copy icon copies full"
+                        + " \u00b7 long-press copies full"
                 : "\u22ef truncated \u00b7 " + text.length()
                         + " chars total"
-                        + " \u00b7 copy icon copies full";
+                        + " \u00b7 long-press copies full";
         out.append("\n");
         int moreStart = out.length();
         out.append(more);
@@ -1567,6 +1577,7 @@ public class AiAgentActivity extends Activity {
             currentPinned = false;
             currentProject = "";
             chatLayout.removeAllViews();
+        lastBubbleDay = -1;
             synchronized (history) {
                 while (history.length() > 0) history.remove(0);
             }
@@ -3631,6 +3642,10 @@ UiFx.styleButton(sendButton, true);
         code.setLineSpacing(0, compact ? 1.15f : 1.3f);
         body.addView(code);
         cardLayout.addView(body);
+        cardLayout.setOnLongClickListener(v -> {
+            showBubbleMenu("tool", copyText);
+            return true;
+        });
         return cardLayout;
     }
 
@@ -3659,11 +3674,20 @@ UiFx.styleButton(sendButton, true);
     }
 
     private void addBubble(String role, String text) {
+        long ts = ("user".equals(role)
+                || "assistant".equals(role))
+                ? System.currentTimeMillis() : 0;
+        addBubble(role, text, ts, null);
+    }
+
+    private void addBubble(String role, String text,
+            long ts, String stats) {
         if ("error".equals(role)) {
             LogBuffer.log("agent", text);
         }
         final String fullText = text == null ? "" : text;
         runOnUiThread(() -> {
+            maybeDateDivider(ts);
             if ("tool".equals(role)) {
                 boolean compactDensity = "compact".equals(
                         prefs().getString("bubble_density",
@@ -3680,6 +3704,11 @@ UiFx.styleButton(sendButton, true);
                 cardLp.rightMargin = dp(24);
                 cardView.setLayoutParams(cardLp);
                 chatLayout.addView(cardView);
+                if (ts > 0) {
+                    TextView meta = metaView(
+                            ChatMeta.formatTime(ts), false);
+                    chatLayout.addView(meta);
+                }
                 refreshStatusUi();
                 chatScroll.post(() -> chatScroll.fullScroll(
                         View.FOCUS_DOWN));
@@ -3696,6 +3725,11 @@ UiFx.styleButton(sendButton, true);
                         ? compactToolText(fullText) : fullText);
             }
             t.setTextSize(chatFontSize());
+            t.setTextIsSelectable(false);
+            t.setOnLongClickListener(v -> {
+                showBubbleMenu(role, fullText);
+                return true;
+            });
             boolean compact = "compact".equals(
                     prefs().getString("bubble_density",
                             "comfortable"));
@@ -3743,8 +3777,98 @@ UiFx.styleButton(sendButton, true);
                 t.setTextColor(Color.parseColor("#FFFFFF"));
                 lp.rightMargin = dp(56);
             }
-            t.setLayoutParams(lp);
-            chatLayout.addView(t);
+            // Wrapper: bubble (or long-answer scroll box)
+            // plus time / stats line underneath.
+            LinearLayout wrap = new LinearLayout(this);
+            wrap.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams wrapLp =
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT);
+            wrapLp.topMargin = lp.topMargin;
+            wrapLp.leftMargin = lp.leftMargin;
+            wrapLp.rightMargin = lp.rightMargin;
+            wrapLp.gravity = lp.gravity;
+            if (lp.width == LinearLayout.LayoutParams
+                    .MATCH_PARENT) {
+                wrapLp.width = LinearLayout.LayoutParams
+                        .MATCH_PARENT;
+            }
+            wrap.setLayoutParams(wrapLp);
+            boolean longAnswer = "assistant".equals(role)
+                    && ChatMeta.isLongAnswer(fullText);
+            if (longAnswer) {
+                wrapLp.width = LinearLayout.LayoutParams
+                        .MATCH_PARENT;
+                LinearLayout headRow = new LinearLayout(this);
+                headRow.setOrientation(
+                        LinearLayout.HORIZONTAL);
+                headRow.setGravity(Gravity.CENTER_VERTICAL);
+                TextView headLabel = new TextView(this);
+                headLabel.setText("Long answer");
+                headLabel.setTextSize(12.5f);
+                headLabel.setTextColor(
+                        Color.parseColor("#9AD8BE"));
+                headRow.addView(headLabel,
+                        new LinearLayout.LayoutParams(0,
+                                LinearLayout.LayoutParams
+                                        .WRAP_CONTENT, 1f));
+                Button expand = smallButton("Expand",
+                        v -> showFullAnswer(fullText));
+                headRow.addView(expand);
+                wrap.addView(headRow);
+                ScrollView box = new ScrollView(this);
+                box.setBackground(UiFx.neonBubble(this,
+                        Theme.current(this), false));
+                box.setVerticalScrollBarEnabled(true);
+                box.setScrollbarFadingEnabled(false);
+                // Nested scroll: dragging inside the box
+                // scrolls the box, not the chat behind it.
+                box.setOnTouchListener((v, e) -> {
+                    int a = e.getActionMasked();
+                    if (a == android.view.MotionEvent
+                            .ACTION_DOWN
+                            || a == android.view.MotionEvent
+                                    .ACTION_MOVE) {
+                        v.getParent()
+                                .requestDisallowInterceptTouchEvent(
+                                        true);
+                    } else if (a == android.view.MotionEvent
+                            .ACTION_UP
+                            || a == android.view.MotionEvent
+                                    .ACTION_CANCEL) {
+                        v.getParent()
+                                .requestDisallowInterceptTouchEvent(
+                                        false);
+                    }
+                    return false;
+                });
+                t.setBackground(null);
+                box.addView(t, new ScrollView.LayoutParams(
+                        ScrollView.LayoutParams.MATCH_PARENT,
+                        ScrollView.LayoutParams.WRAP_CONTENT));
+                wrap.addView(box, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(340)));
+            } else {
+                t.setLayoutParams(new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+                wrap.addView(t);
+            }
+            String metaText = stats != null
+                    && !stats.isEmpty() ? stats
+                    : ts > 0 ? ChatMeta.formatTime(ts) : "";
+            if (!metaText.isEmpty()
+                    || "assistant".equals(role)) {
+                TextView meta = metaView(metaText,
+                        "user".equals(role));
+                wrap.addView(meta);
+                if ("assistant".equals(role)) {
+                    lastAssistantMeta = meta;
+                }
+            }
+            chatLayout.addView(wrap);
             refreshStatusUi();
             chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
             if (!"tool".equals(role)
@@ -3755,6 +3879,166 @@ UiFx.styleButton(sendButton, true);
                         () -> busy);
             }
         });
+    }
+
+    private TextView metaView(String text, boolean end) {
+        TextView meta = new TextView(this);
+        meta.setText(text);
+        meta.setTextSize(11.5f);
+        meta.setTextColor(Color.parseColor("#7FB89A"));
+        meta.setPadding(dp(6), dp(3), dp(6), 0);
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = end ? Gravity.END : Gravity.START;
+        meta.setLayoutParams(lp);
+        return meta;
+    }
+
+    private void maybeDateDivider(long ts) {
+        if (ts <= 0 || chatLayout == null) return;
+        long day = ChatMeta.dayKey(ts);
+        if (day == lastBubbleDay) return;
+        lastBubbleDay = day;
+        TextView div = new TextView(this);
+        div.setText(ChatMeta.dayLabel(ts,
+                System.currentTimeMillis()));
+        div.setTextSize(12);
+        div.setTextColor(Color.parseColor("#9AD8BE"));
+        div.setGravity(Gravity.CENTER);
+        div.setBackground(card(Color.parseColor("#08241A"),
+                999, Color.parseColor("#14664A")));
+        div.setPadding(dp(14), dp(4), dp(14), dp(4));
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(14);
+        lp.bottomMargin = dp(2);
+        div.setLayoutParams(lp);
+        chatLayout.addView(div);
+    }
+
+    /** Plain text for copy/share/speak: markdown markers
+     *  removed, code kept raw inside. */
+    private String plainForCopy(String role, String text) {
+        if (text == null) return "";
+        if ("user".equals(role) || "tool".equals(role)) {
+            return text;
+        }
+        return Markdown.strip(text);
+    }
+
+    /** Long-press menu on any bubble/card: Copy, Select
+     *  text, Share, Speak (user bubbles also Edit). */
+    private void showBubbleMenu(String role, String text) {
+        final String plain = plainForCopy(role, text);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(8), dp(18), dp(14));
+        final AlertDialog[] holder = new AlertDialog[1];
+        String[][] items = {
+            {"Copy", "copy"}, {"Select text", "select"},
+            {"Share", "share"}, {"Speak", "speak"}};
+        java.util.List<String[]> all =
+                new java.util.ArrayList<>(
+                        java.util.Arrays.asList(items));
+        if ("user".equals(role)) {
+            all.add(new String[] {"Edit & resend", "edit"});
+        }
+        for (String[] item : all) {
+            Button b = new Button(this);
+            b.setText(item[0]);
+            b.setAllCaps(false);
+            b.setTextSize(15);
+            b.setTextColor(Color.WHITE);
+            UiFx.styleButton(b, false);
+            LinearLayout.LayoutParams lp =
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(48));
+            lp.topMargin = dp(8);
+            b.setLayoutParams(lp);
+            final String action = item[1];
+            b.setOnClickListener(v -> {
+                if (holder[0] != null) holder[0].dismiss();
+                if ("copy".equals(action)) {
+                    copyToClipboard("Mdroid AI", plain,
+                            "Copied");
+                } else if ("select".equals(action)) {
+                    showSelectableText(plain);
+                } else if ("share".equals(action)) {
+                    Intent intent = new Intent(
+                            Intent.ACTION_SEND);
+                    intent.setType("text/plain");
+                    intent.putExtra(Intent.EXTRA_TEXT, plain);
+                    startActivity(Intent.createChooser(
+                            intent, "Share"));
+                } else if ("speak".equals(action)) {
+                    speakText(plain);
+                } else if ("edit".equals(action)) {
+                    showEditResend(text);
+                }
+            });
+            box.addView(b);
+        }
+        holder[0] = new AlertDialog.Builder(this,
+                getResources().getIdentifier("MdroidDialog",
+                        "style", getPackageName()))
+                .setTitle("Message")
+                .setView(box)
+                .create();
+        holder[0].show();
+    }
+
+    private void showSelectableText(String plain) {
+        ScrollView scroll = new ScrollView(this);
+        TextView tv = new TextView(this);
+        tv.setText(plain);
+        tv.setTextSize(15);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(dp(18), dp(14), dp(18), dp(14));
+        scroll.addView(tv);
+        new AlertDialog.Builder(this,
+                getResources().getIdentifier("MdroidDialog",
+                        "style", getPackageName()))
+                .setTitle("Select text")
+                .setView(scroll)
+                .setPositiveButton("Copy all", (d, w) ->
+                        copyToClipboard("Mdroid AI", plain,
+                                "Copied"))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    /** Expand a long answer to a full scrollable view. */
+    private void showFullAnswer(String text) {
+        ScrollView scroll = new ScrollView(this);
+        TextView tv = new TextView(this);
+        tv.setText(Markdown.render(text));
+        tv.setTextSize(chatFontSize());
+        tv.setTextColor(Color.WHITE);
+        tv.setLineSpacing(0, 1.3f);
+        tv.setPadding(dp(18), dp(14), dp(18), dp(14));
+        tv.setOnLongClickListener(v -> {
+            showBubbleMenu("assistant", text);
+            return true;
+        });
+        scroll.addView(tv);
+        new AlertDialog.Builder(this,
+                getResources().getIdentifier("MdroidDialog",
+                        "style", getPackageName()))
+                .setTitle("Answer")
+                .setView(scroll)
+                .setPositiveButton("Copy", (d, w) ->
+                        copyToClipboard("Mdroid AI",
+                                plainForCopy("assistant", text),
+                                "Copied"))
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     /** Animated trailing dots: base. -> base.. -> base... -> base
@@ -5461,6 +5745,7 @@ UiFx.styleButton(sendButton, true);
             return;
         }
         chatLayout.removeAllViews();
+        lastBubbleDay = -1;
         synchronized (history) {
             while (history.length() > 0) history.remove(0);
         }
@@ -5483,6 +5768,7 @@ UiFx.styleButton(sendButton, true);
         currentPinned = false;
         currentProject = "";
         chatLayout.removeAllViews();
+        lastBubbleDay = -1;
         synchronized (history) {
             while (history.length() > 0) history.remove(0);
         }
@@ -5538,6 +5824,7 @@ UiFx.styleButton(sendButton, true);
         currentProject = "";
         customAgentName = "";
         chatLayout.removeAllViews();
+        lastBubbleDay = -1;
         synchronized (history) {
             while (history.length() > 0) history.remove(0);
         }
@@ -5600,6 +5887,7 @@ UiFx.styleButton(sendButton, true);
 
     private void rebuildBubblesFromHistory() {
         chatLayout.removeAllViews();
+        lastBubbleDay = -1;
         shownMedia.clear();
         synchronized (history) {
             for (int i = 0; i < history.length(); i++) {
@@ -5613,7 +5901,9 @@ UiFx.styleButton(sendButton, true);
                         || "tool".equals(role))
                         && !content.trim().isEmpty()) {
                     addBubble(role, "tool".equals(role)
-                            ? content : bubbleText(content));
+                            ? content : bubbleText(content),
+                            msg.optLong("_ts", 0),
+                            msg.optString("_stats", null));
                 }
             }
         }
@@ -6436,6 +6726,7 @@ UiFx.styleButton(sendButton, true);
                             currentPinned = false;
                             currentProject = "";
                             chatLayout.removeAllViews();
+        lastBubbleDay = -1;
                             synchronized (history) {
                                 while (history.length() > 0) {
                                     history.remove(0);
@@ -7486,7 +7777,8 @@ UiFx.styleButton(sendButton, true);
                     .append(a.guestPath).append(" (").append(a.mime)
                     .append("). Read/process it with your tools if needed.]");
         }
-        addBubble("user", display.toString());
+        final long userTs = System.currentTimeMillis();
+        addBubble("user", display.toString(), userTs, null);
         if ("New chat".equals(currentChatTitle)
                 && !display.toString().trim().isEmpty()) {
             String t = display.toString().trim()
@@ -7507,6 +7799,7 @@ UiFx.styleButton(sendButton, true);
             }
             if (!hasImages) {
                 history.put(new JSONObject().put("role", "user")
+                        .put("_ts", userTs)
                         .put("content", forAgent.toString()));
             } else {
                 JSONArray parts = new JSONArray();
@@ -7523,6 +7816,7 @@ UiFx.styleButton(sendButton, true);
                     }
                 }
                 history.put(new JSONObject().put("role", "user")
+                        .put("_ts", userTs)
                         .put("content", parts));
             }
             pendingUserHistoryIndex = history.length() - 1;
@@ -7564,6 +7858,13 @@ UiFx.styleButton(sendButton, true);
         boolean failed = false;
         String failureTitle = null;
         loopStartMs = System.currentTimeMillis();
+        turnInTokens = 0;
+        turnOutTokens = 0;
+        turnGenMs = 0;
+        turnEstimate = false;
+        turnCounted = false;
+        lastAssistantMeta = null;
+        lastAssistantMsg = null;
         boolean light = currentTurnLight;
         int agentIndex = light ? 1 : 0;
         JSONObject customAgent = light ? null
@@ -7691,12 +7992,19 @@ UiFx.styleButton(sendButton, true);
                 }
                 JSONObject message = resp.getJSONArray("choices").getJSONObject(0)
                         .getJSONObject("message");
+                final long assistantTs =
+                        System.currentTimeMillis();
+                try {
+                    message.put("_ts", assistantTs);
+                } catch (Exception ignored) { }
+                lastAssistantMsg = message;
                 history.put(message);
                 saveState(true);
                 String content = message.isNull("content")
                         ? "" : message.optString("content", "");
                 if (!content.trim().isEmpty()) {
-                    addBubble("assistant", content);
+                    addBubble("assistant", content,
+                            assistantTs, null);
                     showMentionedMedia(content);
                     if (prefs().getBoolean("tts_enabled",
                             false)) {
@@ -7797,6 +8105,27 @@ UiFx.styleButton(sendButton, true);
                 narrate("Done.", "Siap.", true);
             }
             LiveCodeStore.finish(!failed, cancelled);
+            // Final time + token stats under the last
+            // assistant answer, persisted in history.
+            if (turnCounted && lastAssistantMsg != null) {
+                String stats = ChatMeta.statsLine(
+                        lastAssistantMsg.optLong("_ts",
+                                System.currentTimeMillis()),
+                        System.currentTimeMillis()
+                                - loopStartMs,
+                        turnGenMs > 0 ? turnGenMs
+                                : System.currentTimeMillis()
+                                        - loopStartMs,
+                        turnInTokens, turnOutTokens,
+                        turnEstimate);
+                try {
+                    lastAssistantMsg.put("_stats", stats);
+                } catch (Exception ignored) { }
+                final TextView meta = lastAssistantMeta;
+                if (meta != null) {
+                    runOnUiThread(() -> meta.setText(stats));
+                }
+            }
             saveState(false);
             runOnUiThread(() -> sendButton.setText("↑"));
             if (failed && !cancelled && failureTitle != null) {
@@ -8836,9 +9165,29 @@ UiFx.styleButton(sendButton, true);
                                 .put("required", req)));
     }
 
-    private JSONObject callApi(JSONArray messages,
+    private JSONObject callApi(JSONArray messages, boolean useTools,
+            JSONArray extraTools, String thinkingStyle)
+            throws Exception {
+        // Streaming first (live token speed); providers
+        // that reject stream options / streaming with
+        // HTTP 400 fall back step by step. A 400 means
+        // nothing was generated, so retrying is safe.
+        ApiException last400 = null;
+        for (int mode = 2; mode >= 0; mode--) {
+            try {
+                return callApiOnce(messages, useTools,
+                        extraTools, thinkingStyle, mode);
+            } catch (ApiException e) {
+                if (e.status != 400 || mode == 0) throw e;
+                last400 = e;
+            }
+        }
+        throw last400;
+    }
+
+    private JSONObject callApiOnce(JSONArray messages,
             boolean useTools, JSONArray extraTools,
-            String thinkingStyle)
+            String thinkingStyle, int streamMode)
             throws Exception {
         SharedPreferences p = prefs();
         String base = p.getString("base_url", "").trim();
@@ -8925,6 +9274,14 @@ UiFx.styleButton(sendButton, true);
             body.put("tools", tools);
             body.put("tool_choice", "auto");
         }
+        if (streamMode > 0) {
+            body.put("stream", true);
+            if (streamMode == 2) {
+                body.put("stream_options", new JSONObject()
+                        .put("include_usage", true));
+            }
+        }
+
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod("POST");
         conn.setConnectTimeout(30000);
@@ -8937,6 +9294,7 @@ UiFx.styleButton(sendButton, true);
             conn.setRequestProperty("Authorization", "Bearer " + key);
         }
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        long reqStart = System.currentTimeMillis();
         try (OutputStream os = conn.getOutputStream()) {
             os.write(payload);
         }
@@ -8952,9 +9310,233 @@ UiFx.styleButton(sendButton, true);
             throw new ApiException(status,
                     ProviderErrors.cleanHttp(status, response));
         }
-        JSONObject resp = new JSONObject(readAll(stream));
+        JSONObject resp = streamMode > 0
+                ? readStreamResponse(stream, reqStart)
+                : new JSONObject(readAll(stream));
+        if (resp == null) {
+            throw new ApiException(0,
+                    "Empty response from provider.");
+        }
+        long genMs = resp.optLong("_gen_ms", 0);
+        if (genMs <= 0) {
+            genMs = System.currentTimeMillis() - reqStart;
+        }
+        resp.remove("_gen_ms");
         recordTokenUsage(resp);
+        accumulateTurnUsage(resp, messages, genMs);
         return resp;
+    }
+
+    /** Read an SSE stream, assembling content, tool calls
+     *  and usage into the same shape as a plain response.
+     *  Live output counter + tok/s go to the thinking row.
+     *  Providers that ignore streaming and answer plain
+     *  JSON are handled too. */
+    private JSONObject readStreamResponse(InputStream stream,
+            long reqStart) throws Exception {
+        if (stream == null) return null;
+        StringBuilder content = new StringBuilder();
+        java.util.Map<Integer, JSONObject> calls =
+                new java.util.TreeMap<>();
+        JSONObject usage = null;
+        long firstDeltaMs = 0;
+        long liveChars = 0;
+        long lastUiMs = 0;
+        boolean sawData = false;
+        StringBuilder plain = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(stream,
+                        StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (cancelled) {
+                    throw new ApiException(0, "Stopped.");
+                }
+                String t = line.trim();
+                if (!sawData && !t.startsWith("data:")) {
+                    plain.append(line);
+                    continue;
+                }
+                if (!t.startsWith("data:")) continue;
+                sawData = true;
+                String data = t.substring(5).trim();
+                if (data.isEmpty()
+                        || "[DONE]".equals(data)) {
+                    continue;
+                }
+                JSONObject chunk;
+                try {
+                    chunk = new JSONObject(data);
+                } catch (Exception e) {
+                    continue;
+                }
+                if (chunk.optJSONObject("usage") != null) {
+                    usage = chunk.optJSONObject("usage");
+                }
+                JSONArray choices =
+                        chunk.optJSONArray("choices");
+                if (choices == null || choices.length() == 0) {
+                    continue;
+                }
+                JSONObject delta = choices.optJSONObject(0)
+                        == null ? null
+                        : choices.optJSONObject(0)
+                                .optJSONObject("delta");
+                if (delta == null) {
+                    JSONObject msg = choices.optJSONObject(0)
+                            == null ? null
+                            : choices.optJSONObject(0)
+                                    .optJSONObject("message");
+                    if (msg != null) delta = msg;
+                    else continue;
+                }
+                String piece = delta.isNull("content") ? ""
+                        : delta.optString("content", "");
+                String reasoning =
+                        delta.isNull("reasoning_content") ? ""
+                        : delta.optString(
+                                "reasoning_content", "");
+                if (!piece.isEmpty()) content.append(piece);
+                liveChars += piece.length()
+                        + reasoning.length();
+                JSONArray tcs =
+                        delta.optJSONArray("tool_calls");
+                if (tcs != null) {
+                    for (int i = 0; i < tcs.length(); i++) {
+                        JSONObject tc = tcs.optJSONObject(i);
+                        if (tc == null) continue;
+                        int idx = tc.optInt("index", i);
+                        JSONObject cur = calls.get(idx);
+                        if (cur == null) {
+                            cur = new JSONObject()
+                                    .put("id", tc.optString(
+                                            "id", "call_"
+                                                    + idx))
+                                    .put("type", "function")
+                                    .put("function",
+                                            new JSONObject()
+                                            .put("name", "")
+                                            .put("arguments",
+                                                    ""));
+                            calls.put(idx, cur);
+                        }
+                        if (!tc.optString("id", "")
+                                .isEmpty()) {
+                            cur.put("id",
+                                    tc.optString("id"));
+                        }
+                        JSONObject fn =
+                                tc.optJSONObject("function");
+                        if (fn != null) {
+                            JSONObject curFn = cur
+                                    .getJSONObject("function");
+                            String name = fn.optString(
+                                    "name", "");
+                            if (!name.isEmpty()) {
+                                curFn.put("name",
+                                        curFn.optString(
+                                                "name", "")
+                                                + name);
+                            }
+                            String args = fn.optString(
+                                    "arguments", "");
+                            if (!args.isEmpty()) {
+                                curFn.put("arguments",
+                                        curFn.optString(
+                                                "arguments",
+                                                "") + args);
+                                liveChars += args.length();
+                            }
+                        }
+                    }
+                }
+                if (liveChars > 0) {
+                    long now = System.currentTimeMillis();
+                    if (firstDeltaMs == 0) {
+                        firstDeltaMs = now;
+                    }
+                    if (now - lastUiMs >= 250) {
+                        lastUiMs = now;
+                        long outEst = Math.max(1,
+                                liveChars / 4);
+                        currentActivity = ChatMeta.liveLabel(
+                                outEst, now - firstDeltaMs);
+                        runOnUiThread(this::refreshStatusUi);
+                    }
+                }
+            }
+        }
+        if (!sawData) {
+            String text = plain.toString().trim();
+            return text.isEmpty() ? null
+                    : new JSONObject(text);
+        }
+        JSONObject message = new JSONObject()
+                .put("role", "assistant")
+                .put("content", content.toString());
+        if (!calls.isEmpty()) {
+            JSONArray arr = new JSONArray();
+            for (JSONObject c : calls.values()) arr.put(c);
+            message.put("tool_calls", arr);
+        }
+        JSONObject resp = new JSONObject().put("choices",
+                new JSONArray().put(new JSONObject()
+                        .put("message", message)));
+        if (usage != null) resp.put("usage", usage);
+        long end = System.currentTimeMillis();
+        resp.put("_gen_ms", firstDeltaMs > 0
+                ? Math.max(1, end - firstDeltaMs)
+                : Math.max(1, end - reqStart));
+        return resp;
+    }
+
+    /** Sum this call into the turn totals. Provider usage
+     *  when sent; otherwise a labelled estimate. */
+    private void accumulateTurnUsage(JSONObject resp,
+            JSONArray messages, long genMs) {
+        try {
+            JSONObject usage = resp.optJSONObject("usage");
+            long in;
+            long out;
+            if (usage != null
+                    && (usage.optLong("prompt_tokens", 0) > 0
+                    || usage.optLong(
+                            "completion_tokens", 0) > 0)) {
+                in = usage.optLong("prompt_tokens", 0);
+                out = usage.optLong("completion_tokens", 0);
+            } else {
+                turnEstimate = true;
+                long estIn = 0;
+                for (int i = 0; i < messages.length(); i++) {
+                    JSONObject m =
+                            messages.optJSONObject(i);
+                    if (m == null) continue;
+                    Object c = m.opt("content");
+                    if (c instanceof String) {
+                        estIn += ChatMeta.estimateTokens(
+                                (String) c);
+                    }
+                }
+                in = estIn;
+                StringBuilder outText = new StringBuilder();
+                JSONObject msg = resp.getJSONArray("choices")
+                        .getJSONObject(0)
+                        .getJSONObject("message");
+                outText.append(msg.isNull("content") ? ""
+                        : msg.optString("content", ""));
+                JSONArray tcs =
+                        msg.optJSONArray("tool_calls");
+                if (tcs != null) {
+                    outText.append(tcs.toString());
+                }
+                out = ChatMeta.estimateTokens(
+                        outText.toString());
+            }
+            turnInTokens += in;
+            turnOutTokens += out;
+            turnGenMs += Math.max(1, genMs);
+            turnCounted = true;
+        } catch (Exception ignored) { }
     }
 
     /** Record provider-reported token usage for Settings ->
