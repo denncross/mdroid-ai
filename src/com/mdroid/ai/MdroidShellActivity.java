@@ -109,23 +109,20 @@ public class MdroidShellActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        LogBuffer.init(this);
-        AgentPrefs.migrate(this);
-        theme = Theme.current(this);
-        buildShell();
-        restoreHistory();
-        handleIntent(getIntent());
-        checkAppLock();
-        if (!prefs().getBoolean("onboarded_v01", false)) {
-            showFirstOpen();
+        // Unified chat: normal chat and the agent are one
+        // chat now (AiAgentActivity). This launcher entry
+        // forwards there, keeping share/prefill extras.
+        Intent forward = new Intent(this,
+                AiAgentActivity.class);
+        if (getIntent() != null) {
+            if (getIntent().getExtras() != null) {
+                forward.putExtras(getIntent().getExtras());
+            }
+            forward.setAction(getIntent().getAction());
+            forward.setType(getIntent().getType());
         }
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleIntent(intent);
+        startActivity(forward);
+        finish();
     }
 
     private void handleIntent(Intent intent) {

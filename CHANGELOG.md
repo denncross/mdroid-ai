@@ -1,5 +1,47 @@
 # Mdroid AI — Changelog
 
+## v0.14 (code 14) - Unified chat, Phone speech, one Settings
+
+New:
+- Unified chat: normal chat and the agent are one chat.
+  Light questions are answered plainly with a small
+  request; tool tasks run the agent in the same chat
+  with tool and Approval cards. The MODEL bar,
+  Sound/Voice toggles and Live Coding stay visible.
+  Phone Agent stays a separate screen. Old normal-chat
+  history is imported once as its own chat; agent
+  chats are untouched.
+- Phone speech: a third Speech-to-Text mode beside
+  Local model and Provider API. It uses the phone
+  speech recognition in the saved language, in the
+  unified chat and Phone Agent, with a plain error
+  when the phone has no recognizer.
+- Thinking button in the composer ("Thinking · level",
+  Off/Low/Medium/High/XHigh) replaces the Agent mode
+  button. Agent mode (Auto/Manual/Plan) moves to
+  Settings, Agent, Agent Control.
+- Grouped Settings: five groups (AI, Agent, Ubuntu,
+  Data, App) on one screen, tap a group for its
+  submenu. Every existing setting is kept exactly
+  once, plus a new Agent Control section.
+- One Settings only: the right sliders panel and its
+  header icon are removed. Temperature, Agent Mode,
+  Permissions, Workspace, Live Activity, Advanced
+  and Tasks now live in the grouped Settings.
+- Wide AI style panel on first open: near full width,
+  one-line title, styles in two columns, wide Start.
+
+Bug fixes:
+- Agent 503 fix: requests are smaller. Light
+  questions send no tools and a short history; tool
+  tasks send only relevant tools (web/MCP/sub-agent
+  only when asked), long tool outputs and old
+  messages are compressed in the request copy, and a
+  hard character budget drops oldest turns. Stored
+  history is untouched. Auto-retry with visible
+  countdown stays, and the error card now explains
+  the likely cause with Retry and New task actions.
+
 ## v0.13 (code 13) - Chat model switcher, Local Voice engine fix
 
 - Chat model switcher: a slim rectangular MODEL bar

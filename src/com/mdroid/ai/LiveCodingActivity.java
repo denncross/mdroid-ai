@@ -464,7 +464,7 @@ public class LiveCodingActivity extends Activity {
         if (file == null) {
             TextView empty = text(
                     "No coding session yet\n\nStart a task "
-                    + "in Full Agent to watch it code here.",
+                    + "in chat to watch it code here.",
                     15, theme.muted, false);
             empty.setLineSpacing(0, 1.35f);
             codeLayout.addView(empty);

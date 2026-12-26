@@ -84,6 +84,7 @@ public class SettingsActivity extends Activity {
     private int openSection = -1;
     private ScrollView mainScroll;
     private int menuScrollY = 0;
+    private String currentGroup = null;
     private EditText mcpField;
     private EditText webUrlField;
     private EditText webCommandField;
@@ -918,12 +919,19 @@ public class SettingsActivity extends Activity {
         LinearLayout sttModeRow = buttonRow(stt);
         String curSttMode = LocalVoice.mode(this);
         addToRow(sttModeRow, pillButton(
+                ("phone".equals(curSttMode) ? "\u2713 " : "")
+                        + "Phone speech",
+                "phone".equals(curSttMode), v -> {
+                    LocalVoice.setMode(this, "phone");
+                    reopenSection("Speech-to-Text");
+                }), true);
+        addToRow(sttModeRow, pillButton(
                 ("local".equals(curSttMode) ? "\u2713 " : "")
                         + "Local model",
                 "local".equals(curSttMode), v -> {
                     LocalVoice.setMode(this, "local");
                     reopenSection("Speech-to-Text");
-                }), true);
+                }), false);
         addToRow(sttModeRow, pillButton(
                 ("provider".equals(curSttMode)
                         ? "\u2713 " : "")
@@ -932,6 +940,10 @@ public class SettingsActivity extends Activity {
                     LocalVoice.setMode(this, "provider");
                     reopenSection("Speech-to-Text");
                 }), false);
+        note(stt, "Phone speech: uses your phone speech "
+                + "recognition. Fast and accurate, no "
+                + "download, no provider credit. Some "
+                + "phones need internet for it.");
         note(stt, "Local model: " + LocalVoice.MODEL_NAME
                 + " runs inside Mdroid AI. Download once "
                 + "(about 57 MB), then the mic transcribes "
@@ -956,7 +968,7 @@ public class SettingsActivity extends Activity {
         addToRow(sttLocalRow, sttDeleteButton, false);
         LinearLayout sttTestRow = buttonRow(stt);
         addToRow(sttTestRow, pillButton("Test microphone",
-                false, v -> testLocalMicrophone()), true);
+                false, v -> testMicrophone()), true);
         addToRow(sttTestRow, pillButton("Test engine",
                 false, v -> testLocalEngine()), false);
         LinearLayout sttLastRow = buttonRow(stt);
@@ -1017,9 +1029,8 @@ public class SettingsActivity extends Activity {
                             .setNegativeButton("Cancel", null)
                             .show();
                 }), false);
-        note(stt, "Stored inside Mdroid AI, works offline. "
-                + "Used by the mic in chat, Full Agent and "
-                + "Phone Agent when Local model is selected.");
+        note(stt, "The chosen mode is used by the mic in "
+                + "the unified chat and in Phone Agent.");
         refreshLocalVoiceUi();
         note(stt, "Provider API mode:");
         sttModelField = field(stt, "Transcription model",
@@ -1149,6 +1160,66 @@ public class SettingsActivity extends Activity {
                 + "Settings, Accessibility, "
                 + "Text-to-speech output, gear next to "
                 + "the engine, Install voice data.");
+
+        // Agent Control: agent mode + homes for the old
+        // right-panel controls (one Settings only).
+        LinearLayout agentCtl = section(content, "bot",
+                "Agent Control",
+                "Agent mode, permissions, workspace");
+        note(agentCtl, "Agent mode:");
+        LinearLayout modeRow = buttonRow(agentCtl);
+        String curMode = ai.getString("agent_mode", "auto");
+        String[][] modes = {
+                { "auto", "Auto" }, { "manual", "Manual" },
+                { "plan", "Plan" } };
+        for (String[] md : modes) {
+            addToRow(modeRow, pillButton(
+                    (md[0].equals(curMode) ? "\u2713 " : "")
+                            + md[1],
+                    md[0].equals(curMode), v -> {
+                        aiPrefs().edit()
+                                .putString("agent_mode", md[0])
+                                .apply();
+                        if ("manual".equals(md[0])) {
+                            aiPrefs().edit().putString(
+                                    "approval_mode", "ask")
+                                    .apply();
+                        }
+                        reopenSection("Agent Control");
+                    }), "auto".equals(md[0]));
+        }
+        note(agentCtl, "Auto: the agent runs tool tasks, "
+                + "approval follows Permissions. Manual: "
+                + "ask before every command and file "
+                + "change. Plan: chat and plan only, no "
+                + "commands run.");
+        note(agentCtl, "Permissions (approval mode) and "
+                + "temperature live with their other "
+                + "settings:");
+        LinearLayout ctlRow1 = buttonRow(agentCtl);
+        addToRow(ctlRow1, pillButton("Permissions", false,
+                v -> openSectionByTitle("MCP Servers")), true);
+        addToRow(ctlRow1, pillButton("Temperature", false,
+                v -> openSectionByTitle("AI Provider")),
+                false);
+        LinearLayout ctlRow2 = buttonRow(agentCtl);
+        addToRow(ctlRow2, pillButton("Tasks", false,
+                v -> openSectionByTitle("Scheduled Tasks")),
+                true);
+        addToRow(ctlRow2, pillButton("Workspace", false,
+                v -> {
+                    Intent i = new Intent(this,
+                            TerminalActivity.class);
+                    i.putExtra("mode", "ubuntu");
+                    startActivity(i);
+                }), false);
+        note(agentCtl, "Workspace is Ubuntu /root. "
+                + "Live activity: "
+                + ai.getString("agent_last_activity",
+                        "Idle"));
+        LinearLayout ctlRow3 = buttonRow(agentCtl);
+        addToRow(ctlRow3, pillButton("Advanced", false,
+                v -> openSectionByTitle("AI Provider")), true);
 
         // MCP Servers: merged Agent Tools + MCP Servers sub-app
         LinearLayout tools = section(content, "🔌", "MCP Servers",
@@ -1602,7 +1673,8 @@ public class SettingsActivity extends Activity {
         setContentView(root);
     }
 
-    /** Settings home: tap a row to open that sub-app. */
+    /** Settings home: 5 groups on one screen, tap a group
+     *  for its submenu, tap a row to open that sub-app. */
     private void buildSettingsMenu(LinearLayout content) {
         settingsMenu = new LinearLayout(this);
         settingsMenu.setOrientation(LinearLayout.VERTICAL);
@@ -1613,48 +1685,115 @@ public class SettingsActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(14);
         settingsMenu.setLayoutParams(lp);
-        for (int i = 0; i < sectionMeta.size(); i++) {
-            final int index = i;
-            String[] meta = sectionMeta.get(i);
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(12), dp(13), dp(10), dp(13));
-            row.setClickable(true);
-            ImageView iconView = new ImageView(this);
-            iconView.setImageBitmap(Icons.bitmap(
-                    Icons.nameFor(meta[0]), dp(24), TEXT));
-            iconView.setScaleType(
-                    ImageView.ScaleType.CENTER_INSIDE);
-            iconView.setPadding(dp(9), dp(9), dp(9), dp(9));
-            iconView.setBackground(card(SURFACE2, 10, BORDER));
-            row.addView(iconView, new LinearLayout.LayoutParams(
-                    dp(42), dp(42)));
-            LinearLayout titles = new LinearLayout(this);
-            titles.setOrientation(LinearLayout.VERTICAL);
-            titles.setPadding(dp(12), 0, dp(8), 0);
-            titles.addView(text(meta[1], 16, TEXT, true));
-            titles.addView(text(meta[2], 12.5f, FAINT, false));
-            row.addView(titles, new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f));
-            row.addView(text("·", 24, FAINT, false));
-            row.setOnClickListener(v -> openSection(index));
-            if (i > 0) {
-                View divider = new View(this);
-                divider.setBackgroundColor(BORDER);
-                LinearLayout.LayoutParams dlp =
-                        new LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams
-                                        .MATCH_PARENT, dp(1));
-                dlp.leftMargin = dp(66);
-                settingsMenu.addView(divider, dlp);
-            }
-            settingsMenu.addView(row);
-        }
         content.addView(settingsMenu, 0);
         for (LinearLayout cardLayout : sectionCards) {
             cardLayout.setVisibility(View.GONE);
+        }
+        showGroups();
+    }
+
+    private LinearLayout menuRow(String icon, String title,
+            String sub, Runnable onTap) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(13), dp(10), dp(13));
+        row.setClickable(true);
+        ImageView iconView = new ImageView(this);
+        iconView.setImageBitmap(Icons.bitmap(
+                Icons.nameFor(icon), dp(24), TEXT));
+        iconView.setScaleType(
+                ImageView.ScaleType.CENTER_INSIDE);
+        iconView.setPadding(dp(9), dp(9), dp(9), dp(9));
+        iconView.setBackground(card(SURFACE2, 10, BORDER));
+        row.addView(iconView, new LinearLayout.LayoutParams(
+                dp(42), dp(42)));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(12), 0, dp(8), 0);
+        titles.addView(text(title, 16, TEXT, true));
+        titles.addView(text(sub, 12.5f, FAINT, false));
+        row.addView(titles, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f));
+        row.addView(text("\u00B7", 24, FAINT, false));
+        row.setOnClickListener(v -> onTap.run());
+        return row;
+    }
+
+    private void addMenuDivider() {
+        View divider = new View(this);
+        divider.setBackgroundColor(BORDER);
+        LinearLayout.LayoutParams dlp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(1));
+        dlp.leftMargin = dp(66);
+        settingsMenu.addView(divider, dlp);
+    }
+
+    private void showGroups() {
+        currentGroup = null;
+        openSection = -1;
+        settingsMenu.removeAllViews();
+        settingsMenu.setVisibility(View.VISIBLE);
+        for (LinearLayout cardLayout : sectionCards) {
+            cardLayout.setVisibility(View.GONE);
+        }
+        String[] groupIcons = { "bot", "wrench", "terminal",
+                "save", "gear" };
+        for (int g = 0; g < RequestShrink.GROUPS.length;
+                g++) {
+            final String group = RequestShrink.GROUPS[g];
+            if (g > 0) addMenuDivider();
+            settingsMenu.addView(menuRow(groupIcons[g],
+                    group, RequestShrink.GROUP_SUBS[g],
+                    () -> showGroup(group)));
+        }
+        if (mainScroll != null) {
+            mainScroll.post(() ->
+                    mainScroll.scrollTo(0, 0));
+        }
+    }
+
+    private void showGroup(String group) {
+        currentGroup = group;
+        openSection = -1;
+        settingsMenu.removeAllViews();
+        settingsMenu.setVisibility(View.VISIBLE);
+        for (LinearLayout cardLayout : sectionCards) {
+            cardLayout.setVisibility(View.GONE);
+        }
+        TextView head = text(group, 13, ORANGE, true);
+        head.setPadding(dp(12), dp(10), dp(12), dp(4));
+        settingsMenu.addView(head);
+        boolean first = true;
+        for (int i = 0; i < sectionMeta.size(); i++) {
+            String[] meta = sectionMeta.get(i);
+            if (!group.equals(
+                    RequestShrink.groupForSection(meta[1]))) {
+                continue;
+            }
+            final int index = i;
+            if (!first) addMenuDivider();
+            first = false;
+            settingsMenu.addView(menuRow(meta[0], meta[1],
+                    meta[2], () -> openSection(index)));
+        }
+        if (mainScroll != null) {
+            mainScroll.post(() ->
+                    mainScroll.scrollTo(0, 0));
+        }
+    }
+
+    private void openSectionByTitle(String title) {
+        for (int i = 0; i < sectionMeta.size(); i++) {
+            if (title.equals(sectionMeta.get(i)[1])) {
+                currentGroup = RequestShrink
+                        .groupForSection(title);
+                openSection(i);
+                return;
+            }
         }
     }
 
@@ -1663,6 +1802,10 @@ public class SettingsActivity extends Activity {
             menuScrollY = mainScroll.getScrollY();
         }
         openSection = index;
+        if (currentGroup == null) {
+            currentGroup = RequestShrink.groupForSection(
+                    sectionMeta.get(index)[1]);
+        }
         settingsMenu.setVisibility(View.GONE);
         for (int i = 0; i < sectionCards.size(); i++) {
             sectionCards.get(i).setVisibility(
@@ -1675,14 +1818,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void showSettingsMenu() {
-        openSection = -1;
-        settingsMenu.setVisibility(View.VISIBLE);
-        for (LinearLayout cardLayout : sectionCards) {
-            cardLayout.setVisibility(View.GONE);
-        }
-        if (mainScroll != null) {
-            mainScroll.post(() ->
-                    mainScroll.scrollTo(0, menuScrollY));
+        if (currentGroup != null) {
+            showGroup(currentGroup);
+        } else {
+            showGroups();
         }
     }
 
@@ -1690,6 +1829,8 @@ public class SettingsActivity extends Activity {
         if (openSection >= 0) {
             saveAll(false);
             showSettingsMenu();
+        } else if (currentGroup != null) {
+            showGroups();
         } else {
             finish();
         }
@@ -3973,6 +4114,22 @@ public class SettingsActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode,
                                     Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 991) {
+            if (resultCode == RESULT_OK && data != null) {
+                java.util.ArrayList<String> heard = data
+                        .getStringArrayListExtra(android.speech
+                                .RecognizerIntent.EXTRA_RESULTS);
+                String text = heard == null || heard.isEmpty()
+                        ? "" : heard.get(0);
+                new AlertDialog.Builder(this)
+                        .setTitle("Heard (phone speech)")
+                        .setMessage(text.isEmpty()
+                                ? "No speech heard." : text)
+                        .setPositiveButton("OK", null)
+                        .show();
+            }
+            return;
+        }
         if (resultCode != RESULT_OK || data == null
                 || data.getData() == null) {
             return;
@@ -4415,6 +4572,41 @@ public class SettingsActivity extends Activity {
             }
         });
         refreshLocalVoiceUi();
+    }
+
+    private void testMicrophone() {
+        if (LocalVoice.isPhoneMode(this)) {
+            Intent intent = new Intent(android.speech
+                    .RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(android.speech.RecognizerIntent
+                    .EXTRA_LANGUAGE_MODEL, android.speech
+                    .RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            String lang = LocalVoice.language(this);
+            if (!"auto".equals(lang)) {
+                intent.putExtra(android.speech
+                        .RecognizerIntent.EXTRA_LANGUAGE, lang);
+            }
+            intent.putExtra(android.speech.RecognizerIntent
+                    .EXTRA_PROMPT, "Speak to Mdroid AI");
+            if (intent.resolveActivity(getPackageManager())
+                    == null) {
+                Toast.makeText(this, "Phone speech is not "
+                        + "available on this phone. Choose "
+                        + "Local model or Provider API.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            try {
+                startActivityForResult(intent, 991);
+            } catch (Exception e) {
+                Toast.makeText(this, "Phone speech is not "
+                        + "available on this phone. Choose "
+                        + "Local model or Provider API.",
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        testLocalMicrophone();
     }
 
     private void testLocalMicrophone() {

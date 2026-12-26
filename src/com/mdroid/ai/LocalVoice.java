@@ -88,16 +88,15 @@ final class LocalVoice {
                 Context.MODE_PRIVATE);
     }
 
-    /** "local" or "provider". Unset: local when no provider
-     *  transcription model was ever configured. */
+    /** "phone", "local" or "provider". Unset: local when no
+     *  provider transcription model was ever configured, so
+     *  existing users are never switched silently. */
     static String mode(Context ctx) {
         String m = prefs(ctx).getString("stt_mode", "");
-        if ("local".equals(m) || "provider".equals(m)) {
-            return m;
-        }
         String providerModel = prefs(ctx)
                 .getString("stt_model", "").trim();
-        return providerModel.isEmpty() ? "local" : "provider";
+        return RequestShrink.normalizeSttMode(m,
+                !providerModel.isEmpty());
     }
 
     static void setMode(Context ctx, String mode) {
@@ -108,6 +107,9 @@ final class LocalVoice {
         return "local".equals(mode(ctx));
     }
 
+    static boolean isPhoneMode(Context ctx) {
+        return "phone".equals(mode(ctx));
+    }
 
     /** Saved language code, or "auto". Any previously
      *  saved code keeps working after upgrades. */

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mdroid.ai"
-    android:versionCode="13"
-    android:versionName="0.13">
+    android:versionCode="14"
+    android:versionName="0.14">
 
     <!-- targetSdk 28 on purpose: Android 10+ blocks exec() of files in the
          app data directory for targetSdk >= 29, which would break proot and

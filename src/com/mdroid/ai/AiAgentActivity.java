@@ -467,6 +467,7 @@ public class AiAgentActivity extends Activity {
             if (busy) stopAgent();
         });
         buildUi();
+        migrateShellChat();
         if (!PROCESS_BUSY.get()) {
             AgentForegroundService.stop(this);
         }
@@ -497,6 +498,61 @@ public class AiAgentActivity extends Activity {
         if (!prefs().getBoolean("onboarded_v01", false)) {
             showWelcomeFlow();
         }
+    }
+
+    /** One-time: old normal-chat history becomes its own
+     *  chat in the unified chat list. Nothing is deleted;
+     *  the old saved copy stays in preferences. */
+    private void migrateShellChat() {
+        try {
+            if (prefs().getBoolean("shell_chat_migrated",
+                    false)) {
+                return;
+            }
+            JSONArray arr = new JSONArray(prefs().getString(
+                    "shell_chat", "[]"));
+            if (arr.length() == 0) {
+                prefs().edit().putBoolean(
+                        "shell_chat_migrated", true).apply();
+                return;
+            }
+            JSONArray hist = new JSONArray();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String body = o.optString("content", "");
+                if (body.isEmpty()) continue;
+                String role = o.optString("role",
+                        "assistant");
+                if (!"user".equals(role)
+                        && !"assistant".equals(role)) {
+                    role = "assistant";
+                }
+                hist.put(new JSONObject().put("role", role)
+                        .put("content", body));
+            }
+            if (hist.length() > 0) {
+                JSONObject state = new JSONObject();
+                state.put("history", hist);
+                state.put("taskRunning", false);
+                state.put("agentIndex", 0);
+                state.put("agentSchema", 2);
+                state.put("toolsChecked", true);
+                state.put("mcpChecked", false);
+                state.put("updatedAt",
+                        System.currentTimeMillis());
+                state.put("chatId", "chat-shell-import");
+                state.put("title", "Imported chat");
+                state.put("pinned", false);
+                state.put("project", "");
+                state.put("customAgent", "");
+                writeStateFile(chatFile("chat-shell-import"),
+                        state.toString().getBytes(
+                                StandardCharsets.UTF_8));
+            }
+            prefs().edit().putBoolean(
+                    "shell_chat_migrated", true).apply();
+        } catch (Exception ignored) { }
     }
 
     private void handleShareIntent(Intent intent) {
@@ -550,11 +606,13 @@ public class AiAgentActivity extends Activity {
                 .show();
     }
 
-    /** First open: Welcome, Setup AI, Ubuntu install, Ready. */
+    /** First open: Welcome, Setup AI, Ubuntu install, Ready.
+     *  Wide panel: near full width, one-line title, AI styles
+     *  in two columns, wide Start. */
     private void showWelcomeFlow() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(22), dp(18), dp(22), dp(10));
+        box.setPadding(dp(22), dp(18), dp(22), dp(14));
         ImageView logo = new ImageView(this);
         logo.setImageResource(getResources().getIdentifier(
                 "mdroid_logo", "drawable", getPackageName()));
@@ -566,44 +624,89 @@ public class AiAgentActivity extends Activity {
         TextView title = drawerText("Mdroid AI", 24,
                 Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
+        title.setSingleLine(true);
         title.setPadding(0, dp(12), 0, dp(4));
         box.addView(title);
         TextView sub = drawerText("Neural AI coding agent", 15,
                 Color.parseColor("#9AD8BE"), false);
         sub.setGravity(Gravity.CENTER);
+        sub.setSingleLine(true);
         box.addView(sub);
-        TextView themeLabel = drawerText("Theme", 14, Color.WHITE, true);
+        TextView themeLabel = drawerText("AI style", 14,
+                Color.WHITE, true);
         themeLabel.setPadding(0, dp(18), 0, dp(8));
         box.addView(themeLabel);
-        LinearLayout themes = new LinearLayout(this);
-        themes.setOrientation(LinearLayout.HORIZONTAL);
-        String[][] themeOpts = {{"Matrix AI", "matrix"},
-                {"Orb", "orb"}, {"Aurora", "aurora"},
-                {"Galaxy", "galaxy"}, {"Pulse", "pulse"},
-                {"Crystal", "crystal"}, {"Solar", "solar"},
-                {"Pearl", "pearl"}, {"Void", "void"},
-                {"Holo", "holo"}};
-        for (String[] t : themeOpts) {
-            Button b = smallButton(t[0], v -> {
-                Theme.prefs(this).edit().putString("theme", t[1])
-                        .putString("accent", t[1]).apply();
-                Toast.makeText(this, "Theme: " + t[0],
-                        Toast.LENGTH_SHORT).show();
-            });
-            themes.addView(b);
+        AlertDialog[] holder = new AlertDialog[1];
+        for (int i = 0; i < Theme.STYLE_NAMES.length; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + 2,
+                    Theme.STYLE_NAMES.length); j++) {
+                final String style = Theme.STYLE_NAMES[j];
+                final String label = Theme.STYLE_LABELS[j];
+                boolean current = style.equals(
+                        Theme.styleName(this));
+                Button btn = new Button(this);
+                btn.setText((current ? "\u2713 " : "") + label);
+                btn.setAllCaps(false);
+                btn.setSingleLine(true);
+                btn.setTextColor(current
+                        ? Color.parseColor("#03130C")
+                        : Color.WHITE);
+                btn.setBackground(card(current
+                        ? Color.parseColor("#00C98A")
+                        : Color.parseColor("#0C3224"), 10,
+                        Color.parseColor("#14664A")));
+                btn.setOnClickListener(v -> {
+                    Theme.prefs(this).edit()
+                            .putString("theme", style)
+                            .putString("accent", style).apply();
+                    if (holder[0] != null) holder[0].dismiss();
+                    recreate();
+                });
+                LinearLayout.LayoutParams blp =
+                        new LinearLayout.LayoutParams(0, dp(46),
+                                1f);
+                blp.bottomMargin = dp(8);
+                if (j == i) blp.rightMargin = dp(8);
+                row.addView(btn, blp);
+            }
+            box.addView(row);
         }
-        android.widget.HorizontalScrollView themeScroll =
-                new android.widget.HorizontalScrollView(this);
-        themeScroll.setHorizontalScrollBarEnabled(false);
-        themeScroll.addView(themes);
-        box.addView(themeScroll);
-        new AlertDialog.Builder(this,
-                getResources().getIdentifier("MdroidDialog", "style",
-                        getPackageName()))
-                .setView(box)
+        Button start = new Button(this);
+        start.setText("Start");
+        start.setAllCaps(false);
+        start.setTypeface(Typeface.DEFAULT_BOLD);
+        start.setTextColor(Color.parseColor("#03130C"));
+        start.setBackground(card(
+                Color.parseColor("#00C98A"), 10, 0));
+        start.setOnClickListener(v -> {
+            if (holder[0] != null) holder[0].dismiss();
+            showSetupAiFlow();
+        });
+        LinearLayout.LayoutParams startLp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(50));
+        startLp.topMargin = dp(6);
+        box.addView(start, startLp);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        AlertDialog dialog = new AlertDialog.Builder(this,
+                getResources().getIdentifier("MdroidDialog",
+                        "style", getPackageName()))
+                .setView(scroll)
                 .setCancelable(false)
-                .setPositiveButton("Start", (d, w) -> showSetupAiFlow())
-                .show();
+                .create();
+        holder[0] = dialog;
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            int w = getResources().getDisplayMetrics()
+                    .widthPixels;
+            dialog.getWindow().setLayout(w * 92 / 100,
+                    android.view.ViewGroup.LayoutParams
+                            .WRAP_CONTENT);
+        }
     }
 
     private void showSetupAiFlow() {
@@ -789,14 +892,14 @@ public class AiAgentActivity extends Activity {
         resumed = true;
         applyTogglePrefs();
         ModelPicker.refreshBar(this, modelBar);
+        refreshThinkingButton();
+        applyMode(agentMode(), false);
     }
 
     @Override
     public void onBackPressed() {
-        if ((leftDrawer != null
-                && leftDrawer.getVisibility() == View.VISIBLE)
-                || (rightPanel != null
-                && rightPanel.getVisibility() == View.VISIBLE)) {
+        if (leftDrawer != null
+                && leftDrawer.getVisibility() == View.VISIBLE) {
             closeDrawers();
             return;
         }
@@ -1151,7 +1254,12 @@ public class AiAgentActivity extends Activity {
             t.setTypeface(Typeface.DEFAULT_BOLD);
             titles.addView(t);
             TextView sub = new TextView(this);
-            sub.setText("Task paused. Your context is saved.");
+            sub.setText(title.startsWith("Provider busy")
+                    ? "The provider was busy or the request "
+                            + "was too large. Retry sends a "
+                            + "smaller request, or start a "
+                            + "new task."
+                    : "Task paused. Your context is saved.");
             sub.setTextColor(Color.parseColor("#D4D4D8"));
             sub.setTextSize(13.5f);
             titles.addView(sub);
@@ -1164,7 +1272,7 @@ public class AiAgentActivity extends Activity {
             actions.setOrientation(LinearLayout.HORIZONTAL);
             actions.setPadding(0, dp(14), 0, 0);
             Button resume = new Button(this);
-            resume.setText("\u25B6 Resume task");
+            resume.setText("Retry");
             resume.setAllCaps(false);
             resume.setTypeface(Typeface.DEFAULT_BOLD);
             resume.setTextColor(Color.WHITE);
@@ -1210,6 +1318,27 @@ public class AiAgentActivity extends Activity {
                             1f);
             dismissLp.leftMargin = dp(10);
             actions.addView(dismiss, dismissLp);
+            Button newTask = new Button(this);
+            newTask.setText("New task");
+            newTask.setAllCaps(false);
+            newTask.setTextColor(Color.parseColor("#E6DDF2"));
+            newTask.setTextSize(15);
+            newTask.setBackground(card(
+                    Color.parseColor("#0C3224"), 12,
+                    Color.parseColor("#55406E")));
+            newTask.setPadding(dp(14), dp(10), dp(14), dp(10));
+            newTask.setMinWidth(0);
+            newTask.setMinimumWidth(0);
+            newTask.setOnClickListener(v -> {
+                removeResumeCard();
+                newChat();
+            });
+            LinearLayout.LayoutParams newLp =
+                    new LinearLayout.LayoutParams(0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f);
+            newLp.leftMargin = dp(10);
+            actions.addView(newTask, newLp);
             cardLayout.addView(actions);
             resumeCard = cardLayout;
             chatLayout.addView(cardLayout);
@@ -1894,6 +2023,16 @@ public class AiAgentActivity extends Activity {
         dialog.show();
     }
 
+    private void refreshThinkingButton() {
+        if (modeButton != null) {
+            modeButton.setText(RequestShrink.thinkingLabel(
+                    prefs().getBoolean("thinking_enabled",
+                            false),
+                    prefs().getString("thinking_level",
+                            "medium")));
+        }
+    }
+
     private void showThinkingPicker() {
         boolean on = prefs().getBoolean("thinking_enabled",
                 false);
@@ -1905,7 +2044,7 @@ public class AiAgentActivity extends Activity {
         box.setPadding(0, dp(6), 0, dp(6));
         AlertDialog dialog = new AlertDialog.Builder(this,
                 getResources().getIdentifier("MdroidDialog", "style", getPackageName()))
-                .setTitle("🧠 Thinking mode")
+                .setTitle("Thinking")
                 .setView(scrollableBox(box))
                 .create();
         box.addView(menuDialogRow("🤖",
@@ -1916,8 +2055,9 @@ public class AiAgentActivity extends Activity {
                             "thinking_enabled", !on).apply();
                     Providers.syncActive(prefs());
                     refreshStatusUi();
+                    refreshThinkingButton();
                     dialog.dismiss();
-                    Toast.makeText(this, "🧠 Thinking "
+                    Toast.makeText(this, "Thinking "
                             + (!on ? "ON (" + level + ")"
                                     : "OFF"),
                             Toast.LENGTH_SHORT).show();
@@ -1933,9 +2073,10 @@ public class AiAgentActivity extends Activity {
                                 .apply();
                         Providers.syncActive(prefs());
                         refreshStatusUi();
+                        refreshThinkingButton();
                         dialog.dismiss();
                         Toast.makeText(this,
-                                "🧠 Thinking ON · " + lv,
+                                "Thinking ON · " + lv,
                                 Toast.LENGTH_SHORT).show();
                     }));
         }
@@ -2307,14 +2448,10 @@ public class AiAgentActivity extends Activity {
 
     // ---- Mdroid AI Phase 1 shell: main chat + left/right drawers ----
     private Button modeButton;
+    private boolean currentTurnLight;
+    private String currentTurnText = "";
     private View drawerScrim;
     private LinearLayout leftDrawer;
-    private LinearLayout rightPanel;
-    private TextView rightModelValue;
-    private TextView rightTempValue;
-    private android.widget.SeekBar rightTempSeek;
-    private Button[] rightModeButtons;
-    private float pendingTemperature = -1f;
 
     private String agentMode() {
         String m = prefs().getString("agent_mode", "auto");
@@ -2342,51 +2479,11 @@ public class AiAgentActivity extends Activity {
                         .apply();
             }
         }
-        if (modeButton != null) {
-            modeButton.setText(modeLabel(mode));
-        }
-        if (rightModeButtons != null) {
-            String[] modes = {"auto", "manual", "plan"};
-            for (int i = 0; i < rightModeButtons.length; i++) {
-                boolean on = modes[i].equals(mode);
-                rightModeButtons[i].setBackground(on
-                        ? rounded(Color.parseColor("#00C98A"), 10)
-                        : rounded(Color.TRANSPARENT, 10));
-                rightModeButtons[i].setTextColor(on
-                        ? Color.parseColor("#03130C") : Color.WHITE);
-                rightModeButtons[i].setTypeface(on
-                        ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            }
-        }
         refreshStatusUi();
         if (announce) {
             Toast.makeText(this, "Agent mode: " + modeLabel(mode),
                     Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private void showModePicker() {
-        String[] labels = {
-            "Auto — agent runs approved work",
-            "Manual — ask before every command",
-            "Plan — chat and plan only, no commands"};
-        String[] modes = {"auto", "manual", "plan"};
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, dp(6), 0, dp(6));
-        AlertDialog dialog = new AlertDialog.Builder(this,
-                getResources().getIdentifier("MdroidDialog",
-                        "style", getPackageName()))
-                .setTitle("Agent mode")
-                .setView(scrollableBox(box)).create();
-        for (int i = 0; i < modes.length; i++) {
-            final String mode = modes[i];
-            box.addView(menuDialogRow("🤖",
-                    (mode.equals(agentMode()) ? "● " : "○ ")
-                            + labels[i],
-                    v -> { dialog.dismiss(); applyMode(mode, true); }));
-        }
-        dialog.show();
     }
 
     private void showLiveActivity() {
@@ -2415,7 +2512,6 @@ public class AiAgentActivity extends Activity {
     private void closeDrawers() {
         if (drawerScrim != null) drawerScrim.setVisibility(View.GONE);
         if (leftDrawer != null) leftDrawer.setVisibility(View.GONE);
-        if (rightPanel != null) rightPanel.setVisibility(View.GONE);
     }
 
     private void openLeftDrawer() {
@@ -2434,43 +2530,6 @@ public class AiAgentActivity extends Activity {
                             .DecelerateInterpolator())
                     .start();
         });
-    }
-
-    private void openRightPanel() {
-        closeDrawers();
-        refreshRightPanel();
-        drawerScrim.setVisibility(View.VISIBLE);
-        drawerScrim.setAlpha(0f);
-        drawerScrim.animate().alpha(1f).setDuration(200).start();
-        rightPanel.setVisibility(View.VISIBLE);
-        rightPanel.bringToFront();
-        rightPanel.post(() -> {
-            rightPanel.setTranslationX(rightPanel.getWidth());
-            rightPanel.animate().translationX(0f)
-                    .setDuration(240)
-                    .setInterpolator(new android.view.animation
-                            .DecelerateInterpolator())
-                    .start();
-        });
-    }
-
-    private void refreshRightPanel() {
-        if (rightModelValue != null) {
-            String model = prefs().getString("model", "").trim();
-            rightModelValue.setText(model.isEmpty()
-                    ? "Select model" : model);
-        }
-        float t = prefs().getFloat("temperature", -1f);
-        pendingTemperature = t;
-        if (rightTempSeek != null) {
-            rightTempSeek.setProgress(t < 0 ? 7
-                    : Math.round(t * 10));
-        }
-        if (rightTempValue != null) {
-            rightTempValue.setText(t < 0 ? "0.7"
-                    : String.format(java.util.Locale.US, "%.1f", t));
-        }
-        applyMode(agentMode(), false);
     }
 
     private TextView drawerText(String s, float size, int color,
@@ -2665,209 +2724,6 @@ public class AiAgentActivity extends Activity {
         return drawer;
     }
 
-    private LinearLayout buildRightPanel() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.parseColor("#03130C"));
-        panel.setPadding(dp(18), dp(16), dp(18), dp(16));
-        panel.setClickable(true);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(content);
-        panel.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        content.addView(drawerHeader(true));
-        TextView title = drawerText("Agent Control", 25,
-                Color.WHITE, true);
-        title.setPadding(0, dp(14), 0, dp(4));
-        content.addView(title);
-
-        // AI Model card
-        LinearLayout modelCard = new LinearLayout(this);
-        modelCard.setOrientation(LinearLayout.VERTICAL);
-        modelCard.setBackground(card(Color.parseColor("#08241A"), 16,
-                Color.parseColor("#14664A")));
-        modelCard.setPadding(dp(14), dp(12), dp(14), dp(14));
-        LinearLayout.LayoutParams mcLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        mcLp.topMargin = dp(10);
-        modelCard.setLayoutParams(mcLp);
-        modelCard.addView(drawerText("AI Model", 16,
-                Color.WHITE, true));
-        LinearLayout modelRow = new LinearLayout(this);
-        modelRow.setOrientation(LinearLayout.HORIZONTAL);
-        modelRow.setGravity(Gravity.CENTER_VERTICAL);
-        modelRow.setBackground(card(Color.parseColor("#041A12"), 12,
-                Color.parseColor("#14664A")));
-        modelRow.setPadding(dp(12), dp(11), dp(12), dp(11));
-        modelRow.setClickable(true);
-        modelRow.setContentDescription("Select model");
-        rightModelValue = drawerText("Select model", 15,
-                Color.WHITE, false);
-        rightModelValue.setSingleLine(true);
-        rightModelValue.setEllipsize(
-                android.text.TextUtils.TruncateAt.END);
-        modelRow.addView(rightModelValue,
-                new LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        modelRow.addView(drawerText("·", 16,
-                Color.parseColor("#9AD8BE"), false));
-        LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        mrLp.topMargin = dp(10);
-        modelRow.setLayoutParams(mrLp);
-        modelRow.setOnClickListener(v -> {
-            closeDrawers();
-            if (prefs().getString("api_key", "").isEmpty()
-                    || prefs().getString("base_url", "")
-                            .trim().isEmpty()) {
-                openSettingsSection("AI Provider");
-                Toast.makeText(this,
-                        "Add your AI provider first",
-                        Toast.LENGTH_LONG).show();
-            } else {
-                fetchModelsForPicker();
-            }
-        });
-        modelCard.addView(modelRow);
-        LinearLayout tempRow = new LinearLayout(this);
-        tempRow.setOrientation(LinearLayout.HORIZONTAL);
-        tempRow.setGravity(Gravity.CENTER_VERTICAL);
-        tempRow.setPadding(0, dp(14), 0, 0);
-        tempRow.addView(drawerText("Temperature", 14.5f,
-                Color.WHITE, false),
-                new LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        rightTempValue = drawerText("0.7", 13.5f, Color.WHITE, false);
-        rightTempValue.setBackground(card(
-                Color.parseColor("#041A12"), 8,
-                Color.parseColor("#14664A")));
-        rightTempValue.setPadding(dp(10), dp(4), dp(10), dp(4));
-        tempRow.addView(rightTempValue);
-        modelCard.addView(tempRow);
-        rightTempSeek = new android.widget.SeekBar(this);
-        rightTempSeek.setMax(20);
-        rightTempSeek.setProgress(7);
-        rightTempSeek.setContentDescription("Temperature");
-        rightTempSeek.setProgressTintList(ColorStateList.valueOf(
-                Color.parseColor("#00C98A")));
-        rightTempSeek.setThumbTintList(ColorStateList.valueOf(
-                Color.WHITE));
-        rightTempSeek.setOnSeekBarChangeListener(
-                new android.widget.SeekBar
-                        .OnSeekBarChangeListener() {
-                    @Override public void onProgressChanged(
-                            android.widget.SeekBar s, int p,
-                            boolean fromUser) {
-                        pendingTemperature = p / 10f;
-                        rightTempValue.setText(String.format(
-                                java.util.Locale.US, "%.1f",
-                                pendingTemperature));
-                    }
-                    @Override public void onStartTrackingTouch(
-                            android.widget.SeekBar s) { }
-                    @Override public void onStopTrackingTouch(
-                            android.widget.SeekBar s) { }
-                });
-        modelCard.addView(rightTempSeek);
-        content.addView(modelCard);
-
-        // Agent Mode card
-        LinearLayout modeCard = new LinearLayout(this);
-        modeCard.setOrientation(LinearLayout.VERTICAL);
-        modeCard.setBackground(card(Color.parseColor("#08241A"), 16,
-                Color.parseColor("#14664A")));
-        modeCard.setPadding(dp(14), dp(12), dp(14), dp(14));
-        LinearLayout.LayoutParams mdLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        mdLp.topMargin = dp(10);
-        modeCard.setLayoutParams(mdLp);
-        modeCard.addView(drawerText("Agent Mode", 16,
-                Color.WHITE, true));
-        LinearLayout seg = new LinearLayout(this);
-        seg.setOrientation(LinearLayout.HORIZONTAL);
-        seg.setBackground(card(Color.parseColor("#041A12"), 12,
-                Color.parseColor("#14664A")));
-        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
-        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        segLp.topMargin = dp(10);
-        seg.setLayoutParams(segLp);
-        String[] modes = {"auto", "manual", "plan"};
-        rightModeButtons = new Button[3];
-        for (int i = 0; i < 3; i++) {
-            final String mode = modes[i];
-            Button b = new Button(this);
-            b.setText(modeLabel(mode));
-            b.setTextSize(14);
-            b.setAllCaps(false);
-            b.setMinWidth(0); b.setMinimumWidth(0);
-            b.setMinHeight(dp(42)); b.setMinimumHeight(dp(42));
-            b.setOnClickListener(v -> applyMode(mode, false));
-            rightModeButtons[i] = b;
-            seg.addView(b, new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        }
-        modeCard.addView(seg);
-        content.addView(modeCard);
-
-        content.addView(controlRow("calendar", "Tasks", "",
-                v -> openSettingsSection("Scheduled Tasks")));
-        content.addView(controlRow("wrench", "Tools", "",
-                v -> openSettingsSection("MCP Servers")));
-        content.addView(controlRow("book", "Skills", "",
-                v -> openSettingsSection("Agent Skills")));
-        content.addView(controlRow("memory", "Memory", "",
-                v -> openSettingsSection("Agent Memory")));
-        content.addView(controlRow("folder", "Workspace", "",
-                v -> showWorkspace()));
-        content.addView(controlRow("eye", "Live Activity",
-                busy ? "Running" : "Idle",
-                v -> showLiveActivity()));
-        String approval = prefs().getString("approval_mode", "ask");
-        content.addView(controlRow("shield", "Permissions",
-                "ask".equals(approval) ? "Ask first" : approval,
-                v -> openSettingsSection("MCP Servers")));
-        content.addView(controlRow("gear", "Advanced", "",
-                v -> showSettings()));
-
-        Button save = new Button(this);
-        save.setText("Save Settings");
-        save.setTextSize(16);
-        save.setAllCaps(false);
-        save.setTypeface(Typeface.DEFAULT_BOLD);
-        save.setTextColor(Color.parseColor("#03130C"));
-        save.setBackground(rounded(Color.parseColor("#00C98A"), 14));
-        save.setMinHeight(dp(54));
-        save.setMinimumHeight(dp(54));
-        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        saveLp.topMargin = dp(16);
-        save.setLayoutParams(saveLp);
-        save.setOnClickListener(v -> {
-            if (pendingTemperature >= 0) {
-                prefs().edit().putFloat("temperature",
-                        pendingTemperature).apply();
-                Providers.syncActive(prefs());
-            }
-            applyMode(agentMode(), false);
-            closeDrawers();
-            Toast.makeText(this, "Settings saved",
-                    Toast.LENGTH_SHORT).show();
-        });
-        content.addView(save);
-        return panel;
-    }
-
-    /** Empty chat welcome: neural title plus starter rows.
-     *  Removed automatically once real messages exist. */
     private void buildWelcomeEmptyState() {
         LinearLayout welcome = new LinearLayout(this);
         welcome.setOrientation(LinearLayout.VERTICAL);
@@ -2976,8 +2832,9 @@ public class AiAgentActivity extends Activity {
         center.addView(title);
         bar.addView(center, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(iconButton("🎚", "Open agent control panel",
-                v -> openRightPanel()));
+        View headerSpacer = new View(this);
+        bar.addView(headerSpacer,
+                new LinearLayout.LayoutParams(dp(44), dp(44)));
         root.addView(bar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
 
@@ -3214,11 +3071,13 @@ public class AiAgentActivity extends Activity {
         attachButton.setOnClickListener(v -> showAttachChooser());
         composerRow.addView(attachButton);
         modeButton = new Button(this);
-        modeButton.setText(modeLabel(agentMode()));
+        modeButton.setText(RequestShrink.thinkingLabel(
+                prefs().getBoolean("thinking_enabled", false),
+                prefs().getString("thinking_level", "medium")));
         modeButton.setTextSize(14);
         modeButton.setAllCaps(false);
         modeButton.setTextColor(Color.WHITE);
-        modeButton.setContentDescription("Agent mode");
+        modeButton.setContentDescription("Thinking level");
         modeButton.setBackground(card(Color.parseColor("#0C3224"), 12,
                 Color.parseColor("#14664A")));
         modeButton.setPadding(dp(14), 0, dp(14), 0);
@@ -3230,7 +3089,7 @@ public class AiAgentActivity extends Activity {
                         LinearLayout.LayoutParams.WRAP_CONTENT, dp(40));
         modeLp.leftMargin = dp(6);
         modeButton.setLayoutParams(modeLp);
-        modeButton.setOnClickListener(v -> showModePicker());
+        modeButton.setOnClickListener(v -> showThinkingPicker());
         composerRow.addView(modeButton);
         View spacer = new View(this);
         composerRow.addView(spacer, new LinearLayout.LayoutParams(0,
@@ -3368,13 +3227,6 @@ public class AiAgentActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT);
         leftLp.gravity = Gravity.START;
         frame.addView(leftDrawer, leftLp);
-        rightPanel = buildRightPanel();
-        rightPanel.setVisibility(View.GONE);
-        FrameLayout.LayoutParams rightLp = new FrameLayout.LayoutParams(
-                Math.min(dp(350), screenW * 88 / 100),
-                FrameLayout.LayoutParams.MATCH_PARENT);
-        rightLp.gravity = Gravity.END;
-        frame.addView(rightPanel, rightLp);
 
         setContentView(frame);
         applyMode(agentMode(), false);
@@ -4944,6 +4796,10 @@ public class AiAgentActivity extends Activity {
     private long voiceStartedMs;
 
     private void startVoiceInput() {
+        if (LocalVoice.isPhoneMode(this)) {
+            startPhoneSpeechInput();
+            return;
+        }
         if (LocalVoice.isLocalMode(this)) {
             if (!LocalVoice.isDownloaded(this)) {
                 LocalVoice.showNotDownloaded(this,
@@ -4992,8 +4848,36 @@ public class AiAgentActivity extends Activity {
                 });
     }
 
+    private void startPhoneSpeechInput() {
+        Intent intent = new Intent(
+                android.speech.RecognizerIntent
+                        .ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(android.speech.RecognizerIntent
+                .EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent
+                        .LANGUAGE_MODEL_FREE_FORM);
+        String lang = LocalVoice.language(this);
+        if (!"auto".equals(lang)) {
+            intent.putExtra(android.speech.RecognizerIntent
+                    .EXTRA_LANGUAGE, lang);
+        }
+        intent.putExtra(android.speech.RecognizerIntent
+                .EXTRA_PROMPT, "Speak to Mdroid AI");
+        if (intent.resolveActivity(getPackageManager())
+                != null) {
+            try {
+                startActivityForResult(intent, 43);
+                return;
+            } catch (Exception ignored) { }
+        }
+        addBubble("system", "Voice input: Phone speech is "
+                + "not available on this phone. Choose Local "
+                + "model or Provider API in Settings, "
+                + "Speech-to-Text.");
+    }
+
     private void startRecognizerInput() {
-        // Prefer the phone's own speech recognizer when it has one.
+        // Provider mode fallback: phone recognizer if present.
         Intent intent = new Intent(
                 android.speech.RecognizerIntent
                         .ACTION_RECOGNIZE_SPEECH);
@@ -7559,6 +7443,20 @@ public class AiAgentActivity extends Activity {
             pendingUserHistoryIndex = history.length() - 1;
         } catch (Exception ignored) { }
         taskLocalLang = AgentVoice.usesLocalLanguage(text);
+        currentTurnText = text;
+        boolean onlyImages = !attached.isEmpty();
+        for (Attachment a : attached) {
+            if (a.imageDataUrl == null
+                    && (a.frameDataUrls == null
+                            || a.frameDataUrls.isEmpty())) {
+                onlyImages = false;
+            }
+        }
+        // Unified chat: light questions get a small plain
+        // request; tool tasks run the agent in this chat.
+        currentTurnLight = "plan".equals(agentMode())
+                || (!RequestShrink.looksLikeTask(text)
+                        && (attached.isEmpty() || onlyImages));
         LiveCodeStore.beginTask(display.toString(),
                 taskLocalLang);
         AgentSounds.start();
@@ -7581,14 +7479,19 @@ public class AiAgentActivity extends Activity {
         boolean failed = false;
         String failureTitle = null;
         loopStartMs = System.currentTimeMillis();
-        int agentIndex = selectedAgentIndex;
-        JSONObject customAgent = activeCustomAgent();
-        boolean useTools = toolsCheck.isChecked()
+        boolean light = currentTurnLight;
+        int agentIndex = light ? 1 : 0;
+        JSONObject customAgent = light ? null
+                : activeCustomAgent();
+        boolean useTools = !light && toolsCheck.isChecked()
                 && (customAgent != null
                         ? customAgent.optBoolean("tools", true)
-                        : agentIndex != 1);
+                        : true);
         JSONArray extraTools = null;
-        if (mcpCheck.isChecked()) {
+        if (!light && mcpCheck.isChecked()
+                && RequestShrink.relevantTools(
+                        currentTurnText, true)
+                        .contains("mcp_tool")) {
             try {
                 extraTools = ensureMcpTools();
             } catch (Exception e) {
@@ -7611,7 +7514,11 @@ public class AiAgentActivity extends Activity {
                             + custom;
                 }
                 systemPrompt += LANGUAGE_RULE;
-                systemPrompt += MdroidKnowledge.text(this);
+                if (!light || currentTurnText.toLowerCase(
+                        java.util.Locale.ROOT)
+                        .contains("mdroid")) {
+                    systemPrompt += MdroidKnowledge.text(this);
+                }
                 if (useTools) {
                     systemPrompt += skillsPromptSection();
                 }
@@ -7621,6 +7528,9 @@ public class AiAgentActivity extends Activity {
                 // history messages (system prompt always kept).
                 int contextMax = prefs().getInt(
                         "context_messages", 80);
+                if (light) {
+                    contextMax = Math.min(contextMax, 20);
+                }
                 int from = contextMax > 0
                         ? Math.max(0, history.length()
                                 - contextMax) : 0;
@@ -7634,7 +7544,40 @@ public class AiAgentActivity extends Activity {
                     from++;
                 }
                 for (int i = from; i < history.length(); i++) {
-                    msgs.put(history.getJSONObject(i));
+                    JSONObject orig = history.getJSONObject(i);
+                    JSONObject copy = new JSONObject(
+                            orig.toString());
+                    Object content = copy.opt("content");
+                    if (content instanceof String) {
+                        boolean toolMsg = "tool".equals(
+                                copy.optString("role"));
+                        boolean old = i < history.length() - 6;
+                        int max = toolMsg
+                                ? RequestShrink.TOOL_OUTPUT_MAX
+                                : old ? RequestShrink
+                                        .OLD_MESSAGE_MAX
+                                        : 20000;
+                        copy.put("content",
+                                RequestShrink.compress(
+                                        (String) content, max));
+                    }
+                    msgs.put(copy);
+                }
+                // Hard character budget: drop oldest turns
+                // (never system, never the newest exchange)
+                // so the provider does not answer 503 for a
+                // huge request. Stored history is untouched.
+                int budget = light
+                        ? RequestShrink.LIGHT_CHAR_BUDGET
+                        : RequestShrink.AGENT_CHAR_BUDGET;
+                while (msgs.length() > 4
+                        && msgs.toString().length() > budget) {
+                    msgs.remove(1);
+                    while (msgs.length() > 4 && "tool".equals(
+                            msgs.getJSONObject(1)
+                                    .optString("role"))) {
+                        msgs.remove(1);
+                    }
                 }
                 JSONObject resp;
                 currentActivity = "Thinking / waiting for the model reply";
@@ -7719,6 +7662,11 @@ public class AiAgentActivity extends Activity {
                 stopWorkService();
             PROCESS_BUSY.set(false);
             Notifier.cancel(this, Notifier.ID_APPROVAL);
+            prefs().edit().putString("agent_last_activity",
+                    failed ? "Last task: error"
+                            : cancelled ? "Last task: stopped"
+                                    : "Last task: done")
+                    .apply();
             if (!resumed) {
                 if (cancelled) {
                     Notifier.notify(this, Notifier.ID_AGENT,
@@ -8830,50 +8778,56 @@ public class AiAgentActivity extends Activity {
                     .put("type", "enabled"));
         }
         JSONArray tools = new JSONArray();
+        java.util.List<String> wanted = RequestShrink
+                .relevantTools(currentTurnText,
+                        mcpCheck != null
+                                && mcpCheck.isChecked());
         if (useTools) {
-            tools.put(toolDef("run_bash",
+            if (wanted.contains("run_bash")) tools.put(toolDef("run_bash",
                     "Run a non-interactive shell command in Ubuntu "
                     + "24.04 (root, /root). User approves first.",
                     new String[][]{{"command", "string",
                             "The bash command to run"}}, "command"));
-            tools.put(toolDef("read_file",
+            if (wanted.contains("read_file")) tools.put(toolDef("read_file",
                     "Read a text file in Ubuntu. Runs directly.",
                     new String[][]{{"path", "string", "File path"}},
                     "path"));
-            tools.put(toolDef("write_file",
+            if (wanted.contains("write_file")) tools.put(toolDef("write_file",
                     "Write a whole text file. User approves first.",
                     new String[][]{{"path", "string", "File path"},
                             {"content", "string", "Full file content"}},
                     "path", "content"));
-            tools.put(toolDef("edit_file",
+            if (wanted.contains("edit_file")) tools.put(toolDef("edit_file",
                     "Replace one exact unique snippet in a file. "
                     + "User approves first.",
                     new String[][]{{"path", "string", "File path"},
                             {"old_text", "string", "Exact snippet"},
                             {"new_text", "string", "Replacement"}},
                     "path", "old_text", "new_text"));
-            tools.put(toolDef("search_code",
+            if (wanted.contains("search_code")) tools.put(toolDef("search_code",
                     "Search text in the project. Runs directly.",
                     new String[][]{{"query", "string", "Text to find"},
                             {"path", "string", "Folder, default /root"}},
                     "query"));
-            tools.put(toolDef("web_fetch",
+            if (wanted.contains("web_fetch")) tools.put(toolDef("web_fetch",
                     "Fetch a web page as text. Runs directly.",
                     new String[][]{{"url", "string", "Page URL"}}, "url"));
-            tools.put(toolDef("mcp_tool",
+            if (wanted.contains("mcp_tool")) tools.put(toolDef("mcp_tool",
                     "Call a connected MCP server tool by name. "
                     + "User approves first.",
                     new String[][]{{"name", "string", "MCP tool name"},
                             {"arguments", "string",
                                     "JSON arguments string"}},
                     "name"));
-            tools.put(toolDef("sub_agent",
+            if (wanted.contains("sub_agent")) tools.put(toolDef("sub_agent",
                     "Delegate a sub-task to the agent team.",
                     new String[][]{{"task", "string", "Sub-task"}},
                     "task"));
         }
-        if (extraTools != null) {
-            for (int i = 0; i < extraTools.length(); i++) {
+        if (extraTools != null
+                && wanted.contains("mcp_tool")) {
+            int cap = Math.min(extraTools.length(), 20);
+            for (int i = 0; i < cap; i++) {
                 tools.put(extraTools.getJSONObject(i));
             }
         }

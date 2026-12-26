@@ -433,6 +433,10 @@ public class PhoneAgentActivity extends Activity {
     // -------------------------------------------------- mic
 
     private void startVoiceInput() {
+        if (LocalVoice.isPhoneMode(this)) {
+            startRecognizerInput();
+            return;
+        }
         if (LocalVoice.isLocalMode(this)) {
             if (!LocalVoice.isDownloaded(this)) {
                 LocalVoice.showNotDownloaded(this,
@@ -493,6 +497,11 @@ public class PhoneAgentActivity extends Activity {
                 .EXTRA_LANGUAGE_MODEL, android.speech
                         .RecognizerIntent
                         .LANGUAGE_MODEL_FREE_FORM);
+        String lang = LocalVoice.language(this);
+        if (!"auto".equals(lang)) {
+            intent.putExtra(android.speech.RecognizerIntent
+                    .EXTRA_LANGUAGE, lang);
+        }
         intent.putExtra(android.speech.RecognizerIntent
                 .EXTRA_PROMPT, "Speak to Mdroid AI");
         if (intent.resolveActivity(getPackageManager())
@@ -502,9 +511,13 @@ public class PhoneAgentActivity extends Activity {
                 return;
             } catch (Exception ignored) { }
         }
-        Toast.makeText(this,
-                "No speech recognizer on this phone. "
-                + "Type the command instead.",
+        Toast.makeText(this, LocalVoice.isPhoneMode(this)
+                ? "Phone speech is not available on this "
+                        + "phone. Choose Local model or "
+                        + "Provider API in Settings, "
+                        + "Speech-to-Text."
+                : "No speech recognizer on this phone. "
+                        + "Type the command instead.",
                 Toast.LENGTH_LONG).show();
     }
 
