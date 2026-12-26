@@ -35,7 +35,8 @@ final class RequestShrink {
             " semak fail ", " senaraikan fail ",
             " check the project ", " build an app ",
             " make a website ", " search the web ",
-            " fetch ", " open the file ", " read the file "
+            " fetch ", " open the file ", " read the file ",
+            " open ", " buka ", " local web ", " html "
         };
         for (String w : words) {
             if (t.contains(w)) return true;
@@ -55,6 +56,7 @@ final class RequestShrink {
         out.add("read_file");
         out.add("write_file");
         out.add("edit_file");
+        out.add("open_local_web");
         if (containsAny(t, "search", "find", "grep", "cari",
                 "where is", "codebase")) {
             out.add("search_code");

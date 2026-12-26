@@ -1,5 +1,70 @@
 # Mdroid AI — Changelog
 
+## v0.19 (code 20) - Agent opens Local Web itself, reply language, Local Web guard
+
+New:
+- Real agent tool `open_local_web` (optional path/url):
+  the full agent in chat can now open Mdroid's own
+  Local Web screen at the exact page, e.g.
+  /root/output/speedtest.html, auto-starting the
+  persistent server if needed and loading the page.
+  No approval needed (safe in-app navigation).
+  Localhost only: external URLs, javascript:/data:/
+  file: and path traversal are refused; intent extras
+  into Local Web are validated the same way, and
+  re-opening while Local Web is already showing loads
+  the new page.
+- Routing: "open ...", "buka ...", "local web" and
+  html requests now run as agent tasks (not light
+  chat), and open_local_web is always in the agent
+  tool list, so follow-ups like "open it" work too.
+- Prompts/knowledge/guard guidance swept: the agent
+  must use open_local_web when asked to open/show a
+  web file, and must never again claim it cannot open
+  the Local Web screen or tell the user to tap it.
+- Tappable **Open Local Web** button in chat under
+  any answer that mentions a localhost URL.
+
+Bug fixes:
+- An English prompt ("open now speedtest.html using
+  local web") was answered in roman Hindi/Urdu, pulled
+  by earlier history/tool output. Every request now
+  carries a strict reply-language hint detected
+  deterministically from the user's latest message
+  only (script ranges + common-word scoring), naming
+  that language and overriding history/tool output:
+  an English prompt is answered in English only.
+  Swept through chat, light chat, agent, team mode,
+  shell chat, Phone Agent and scheduled tasks.
+- The agent tried to start and check its own local web
+  server from run_bash (background serve script, then
+  pgrep/curl checks, kill and python socket checks to
+  127.0.0.1:8080), even though Mdroid's Local Web
+  screen already manages a persistent server serving
+  /root/output at http://127.0.0.1:8080. The background
+  server died when the command returned and the check
+  failed with "curl: command not found".
+- Agent knowledge and prompts (chat, light chat, Phone
+  Agent) now state the Local Web rule strongly: never
+  start or check a local server itself - no python
+  http.server, no background serve/server script, no
+  curl/wget to 127.0.0.1/localhost, no pgrep server
+  check. After writing a web file to /root/output the
+  agent verifies only that the file exists, then opens
+  it with open_local_web or gives the exact URL, e.g.
+  http://127.0.0.1:8080/speedtest.html.
+- A deterministic guard also blocks those run_bash
+  commands before approval and returns the Local Web
+  guidance to the agent instead of executing them,
+  including kill/killall/pkill/fuser in a local-server
+  context, socket/connect_ex and urllib/requests checks
+  to localhost (including inside python heredocs),
+  nc/socat/ss/netstat/lsof local checks and
+  /dev/tcp/localhost probes. Mention-only commands
+  (echo/grep/cat/ls, heredocs writing a server script
+  or a web file), external URLs and unrelated kills
+  still run normally.
+
 ## v0.18 (code 19) - DSML tool-call fix, compact chat
 
 New:

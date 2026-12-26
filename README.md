@@ -12,15 +12,15 @@ No Termux. No other apps. No root. The only things that come from
 outside are your own AI provider account (base URL, model and API
 key, entered privately inside the app) and an internet connection.
 
-> **Pre-release.** v0.18 is early software built and tested on a
+> **Pre-release.** v0.19 is early software built and tested on a
 > real phone, but expect rough edges. Read the honest limits below
 > before installing.
 
 - Package: `com.mdroid.ai`
-- Latest version: **0.18** (versionCode 19)
+- Latest version: **0.19** (versionCode 20)
 - Android: 7.0+ (minSdk 24), arm64 recommended
-- UI language: English. Agent replies follow the language you type
-  or speak.
+- UI language: English. Agent replies strictly follow the
+  language of your latest message.
 
 ## Screenshots
 
@@ -29,6 +29,15 @@ key, entered privately inside the app) and an internet connection.
 | ![Welcome](docs/screenshots/welcome.jpg) | ![What shall we build today](docs/screenshots/build.jpg) | ![Menu](docs/screenshots/menu.jpg) | ![Settings](docs/screenshots/settings.jpg) |
 
 ## Highlights
+
+### Agent opens Local Web (v0.19)
+- The chat agent has a real `open_local_web` tool: ask
+  "open now speedtest.html using local web" and it opens
+  the Local Web screen itself at the exact page,
+  auto-starting the server if needed — no approval, no
+  telling you to tap anything. Localhost only; external
+  URLs are refused. Answers that mention a localhost URL
+  also get a tappable **Open Local Web** button.
 
 ### Chat and styles
 - Clean chat main screen: welcome with starter rows, small composer

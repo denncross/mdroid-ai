@@ -88,12 +88,13 @@ public class AiAgentActivity extends Activity {
     private static final String PREFS = "ai_agent";
     private static final String[] AGENTS = {"Agent", "General Chat"};
     static final String LANGUAGE_RULE =
-        "\n\nLanguage rule: reply in the language the user "
-        + "types. Match the user's language exactly. "
-        + "Short ambiguous greetings like \"oi\" or "
-        + "\"hi\" keep the language of the conversation "
-        + "so far; never switch language on a greeting "
-        + "alone.";
+        "\n\nLanguage rule: reply in the language of "
+        + "the user's LATEST message. Match it exactly "
+        + "and never switch language - earlier messages, "
+        + "tool output and file contents must not pull "
+        + "the reply into another language. An English "
+        + "prompt is answered in English only, never in "
+        + "roman Hindi/Urdu or any other language.";
     private static final String[] SYSTEM_PROMPTS = {
         "You are an AI agent and expert coding assistant running inside "
         + "an Ubuntu 24.04 terminal app on an Android phone (proot, "
@@ -102,13 +103,29 @@ public class AiAgentActivity extends Activity {
         + "with apt (DEBIAN_FRONTEND=noninteractive is set), write "
         + "clean code, test it by running it, debug, and explain your "
         + "changes briefly. You can run shell commands in Ubuntu with "
-        + "the run_bash tool plus read_file, write_file, edit_file, search_code, web_fetch, mcp_tool and sub_agent tools; the user approves bash, write and edit. Reply in the language the user types. Automatic Error Detection and Repair: when a command, build, test or install fails, read the full error, explain the cause simply, checkpoint first, propose the fix, fix the cause, retest, max 3 tries then stop and explain, save a successful fix as a skill in /root/skills. Dangerous fixes always ask first. Keep "
+        + "the run_bash tool plus read_file, write_file, edit_file, search_code, web_fetch, open_local_web, mcp_tool and sub_agent tools; the user approves bash, write and edit. Reply in the language the user types. Automatic Error Detection and Repair: when a command, build, test or install fails, read the full error, explain the cause simply, checkpoint first, propose the fix, fix the cause, retest, max 3 tries then stop and explain, save a successful fix as a skill in /root/skills. Dangerous fixes always ask first. Keep "
         + "commands non-interactive. Commands may run up to 10 "
         + "minutes, so run installs directly in the foreground "
         + "(e.g. apt-get install -y nodejs) and wait for them. NEVER "
         + "background a command with &, nohup or setsid, and never "
         + "sleep to poll: background processes are killed when the "
-        + "command returns. Prefer installing only what was asked "
+        + "command returns. LOCAL WEB RULE: Mdroid's Local Web "
+        + "screen already manages a persistent server serving "
+        + "/root/output at http://127.0.0.1:8080. NEVER start or "
+        + "check a local web server yourself: no python "
+        + "http.server, no background serve/server script, no "
+        + "curl/wget to 127.0.0.1/localhost, no pgrep/kill/"
+        + "socket/urllib server "
+        + "check - the app blocks those commands and curl may "
+        + "not be installed. After writing a web file to "
+        + "/root/output, verify only that the file exists "
+        + "(ls -l). You CAN open Local Web yourself with "
+        + "the open_local_web tool (no approval): when the "
+        + "user asks to open/show the page, call it with "
+        + "the file path, e.g. /root/output/speedtest.html. "
+        + "Never tell the user to tap Local Web themselves "
+        + "or claim you cannot open the screen. Prefer "
+        + "installing only what was asked "
         + "for." + " MCP servers: the app connects to every server listed in " + "/root/.mcp-servers.txt (one per line, format: name = command; " + "# lines are comments), re-read before each user message. To add " + "a new MCP server for the user: install/test it first (stdio " + "JSON-RPC, initialize + tools/list), then append its line to " + "that file, creating it with the existing filesystem server " + "line if missing, and tell the user its tools appear from " + "their next message with Use MCP servers ticked. Never put " + "secrets in that file unless the user gave them for that " + "server.",
         "You are a helpful general-purpose AI assistant. Answer clearly and "
         + "concisely." + LANGUAGE_RULE
@@ -4171,6 +4188,38 @@ UiFx.styleButton(sendButton, true);
         }
     }
 
+    /** Tappable Open Local Web card when an answer
+     *  mentions a localhost URL. */
+    private void showLocalWebButton(String content) {
+        String url = LocalWebUrl.extract(content);
+        if (url == null) return;
+        runOnUiThread(() -> {
+            android.widget.Button b =
+                    new android.widget.Button(this);
+            b.setText("Open Local Web");
+            b.setAllCaps(false);
+            b.setTextColor(Color.WHITE);
+            UiFx.styleButton(b, false);
+            b.setOnClickListener(v -> {
+                Intent intent = new Intent(this,
+                        LocalWebActivity.class);
+                intent.putExtra("url", url);
+                startActivity(intent);
+            });
+            LinearLayout.LayoutParams lp =
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams
+                                    .WRAP_CONTENT,
+                            LinearLayout.LayoutParams
+                                    .WRAP_CONTENT);
+            lp.topMargin = dp(6);
+            b.setLayoutParams(lp);
+            chatLayout.addView(b);
+            chatScroll.post(() -> chatScroll.fullScroll(
+                    View.FOCUS_DOWN));
+        });
+    }
+
     private void showMentionedMedia(String content) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
                 "(/root/[^\\s'\"\\)\\]]+\\.(?:png|jpg|jpeg|gif|webp|bmp"
@@ -5937,6 +5986,7 @@ UiFx.styleButton(sendButton, true);
                 }
             }
         }
+        currentTurnText = lastUser;
         taskLocalLang = AgentVoice.usesLocalLanguage(lastUser);
         LiveCodeStore.beginTask(lastUser, taskLocalLang);
         AgentSounds.start();
@@ -7390,7 +7440,11 @@ UiFx.styleButton(sendButton, true);
                     JSONArray msgs = new JSONArray();
                     msgs.put(new JSONObject()
                             .put("role", "system")
-                            .put("content", steps[i][1]));
+                            .put("content", steps[i][1]
+                                    + LANGUAGE_RULE
+                                    + ReplyLanguage.hint(task)
+                                    + MdroidKnowledge
+                                            .text(this)));
                     msgs.put(new JSONObject()
                             .put("role", "user")
                             .put("content", prompt));
@@ -7914,7 +7968,9 @@ UiFx.styleButton(sendButton, true);
                             + "instructions for this agent: "
                             + custom;
                 }
-                systemPrompt += LANGUAGE_RULE;
+                systemPrompt += LANGUAGE_RULE
+                        + ReplyLanguage.hint(
+                                currentTurnText);
                 // Identity in EVERY request: compact for
                 // light chat, full for agent turns and
                 // capability/self questions.
@@ -8029,6 +8085,7 @@ UiFx.styleButton(sendButton, true);
                     addBubble("assistant", content,
                             assistantTs, null);
                     showMentionedMedia(content);
+                    showLocalWebButton(content);
                     if (prefs().getBoolean("tts_enabled",
                             false)) {
                         speakText(content);
@@ -8440,6 +8497,35 @@ UiFx.styleButton(sendButton, true);
                 return result.length() > 8000
                         ? result.substring(0, 8000) + "\n…(truncated)" : result;
             }
+            if ("open_local_web".equals(name)) {
+                String target = args.optString("path", "");
+                if (target.trim().isEmpty()) {
+                    target = args.optString("url", "");
+                }
+                String url = LocalWebUrl.normalize(target);
+                if (url == null) {
+                    return "Refused: open_local_web only opens "
+                            + "localhost pages (127.0.0.1/localhost) "
+                            + "or files under /root/output. "
+                            + "Give a path like "
+                            + "/root/output/speedtest.html.";
+                }
+                addBubble("tool", "open_local_web " + url);
+                AgentSounds.tool();
+                LiveCodeStore.step(taskLocalLang
+                        ? "Buka Local Web" : "Opening Local Web",
+                        "Running");
+                runOnUiThread(() -> {
+                    Intent intent = new Intent(this,
+                            LocalWebActivity.class);
+                    intent.putExtra("url", url);
+                    startActivity(intent);
+                });
+                return "Opened Local Web at " + url
+                        + " (server auto-starts if needed). "
+                        + "Tell the user briefly it is open; "
+                        + "do not tell them to tap anything.";
+            }
             if ("read_file".equals(name)) {
                 String path = args.optString("path", "");
                 addBubble("tool", "read_file " + path);
@@ -8592,6 +8678,16 @@ UiFx.styleButton(sendButton, true);
             }
             String command = args.optString("command", "");
             if (command.trim().isEmpty()) return "Empty command.";
+            String localWebBlock =
+                    LocalWebGuard.blockedGuidance(command);
+            if (localWebBlock != null) {
+                // Local Web owns local servers; do not run
+                // or ask approval for a doomed server
+                // start/check. The guidance goes back to
+                // the agent as the tool result.
+                addBubble("tool", "$ " + command);
+                return localWebBlock;
+            }
             if (!RootfsInstaller.isInstalled(this)) {
                 addBubble("error", "Ubuntu is not installed yet. Open the "
                         + "Mdroid AI once first.");
@@ -9315,7 +9411,13 @@ UiFx.styleButton(sendButton, true);
         if (useTools) {
             if (wanted.contains("run_bash")) tools.put(toolDef("run_bash",
                     "Run a non-interactive shell command in Ubuntu "
-                    + "24.04 (root, /root). User approves first.",
+                    + "24.04 (root, /root). User approves first. "
+                    + "Never start or check a local web server "
+                    + "here (no http.server, no curl/wget to "
+                    + "localhost, no pgrep/kill/socket/urllib "
+                    + "check): Mdroid's Local Web "
+                    + "screen serves /root/output at "
+                    + "http://127.0.0.1:8080 persistently.",
                     new String[][]{{"command", "string",
                             "The bash command to run"}}, "command"));
             if (wanted.contains("read_file")) tools.put(toolDef("read_file",
@@ -9342,6 +9444,16 @@ UiFx.styleButton(sendButton, true);
             if (wanted.contains("web_fetch")) tools.put(toolDef("web_fetch",
                     "Fetch a web page as text. Runs directly.",
                     new String[][]{{"url", "string", "Page URL"}}, "url"));
+            if (wanted.contains("open_local_web")) tools.put(toolDef("open_local_web",
+                    "Open Mdroid's Local Web screen yourself at a "
+                    + "localhost page and auto-start its server. "
+                    + "No approval needed. Use whenever the user "
+                    + "asks to open/show Local Web or a web file "
+                    + "(html) you created. Never tell the user to "
+                    + "tap Local Web themselves.",
+                    new String[][]{{"path", "string",
+                            "File path e.g. /root/output/speedtest.html, or localhost URL; empty opens Local Web home"}},
+                    new String[0]));
             if (wanted.contains("mcp_tool")) tools.put(toolDef("mcp_tool",
                     "Call a connected MCP server tool by name. "
                     + "User approves first.",
@@ -9752,16 +9864,27 @@ UiFx.styleButton(sendButton, true);
           .append(" Do NOT read back media files you just created")
           .append(" (e.g. read_media_file) to show the user; the app")
           .append(" already displays them.")
-          .append(" The app also has a Local Web screen (Web button")
-          .append(" here, Local Web on the home")
-          .append(" screen) that starts a web server inside Ubuntu")
-          .append(" and opens it in a built-in browser; by default")
-          .append(" it serves /root/output with Python at")
-          .append(" http://127.0.0.1:8080. Your run_bash cannot keep a")
-          .append(" server alive after it returns, so for web apps")
-          .append(" tell the user to tap Web / Local Web, or give")
-          .append(" them the exact server command and 127.0.0.1 URL")
-          .append(" to put in Local Web settings.")
+          .append(" LOCAL WEB RULE: the app's Local Web screen")
+          .append(" (Web button here, Local Web on the home")
+          .append(" screen) manages a persistent server serving")
+          .append(" /root/output at http://127.0.0.1:8080 and")
+          .append(" opens it in a built-in browser. NEVER start")
+          .append(" or check a local server yourself: no python")
+          .append(" http.server, no background serve/server")
+          .append(" script, no curl/wget to 127.0.0.1/localhost,")
+          .append(" no pgrep/kill/socket/urllib server check")
+          .append(" - run_bash cannot keep")
+          .append(" a server alive, those commands are blocked,")
+          .append(" and curl may not be installed. After writing")
+          .append(" a web file to /root/output, verify only that")
+          .append(" the file exists (ls -l). You CAN open")
+          .append(" Local Web yourself with open_local_web")
+          .append(" (no approval) when the user asks to")
+          .append(" open/show the page; never tell them to")
+          .append(" tap Local Web themselves.")
+          .append(" Only if the user needs a different server")
+          .append(" command, give it for Local Web settings -")
+          .append(" never run it in run_bash.")
           .append(" The user also has slash commands in this chat")
           .append(" (handled by the app, not sent to you): /help,")
           .append(" /web, /files, /output, /skills,")

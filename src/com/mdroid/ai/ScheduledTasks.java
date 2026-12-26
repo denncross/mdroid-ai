@@ -275,7 +275,16 @@ class ScheduledTaskReceiver extends BroadcastReceiver {
                         + ", running a scheduled task for the "
                         + "user. Answer directly and briefly. "
                         + "No tools are available in this "
-                        + "scheduled run."));
+                        + "scheduled run. Local Web rule: "
+                        + "Mdroid's Local Web screen serves "
+                        + "/root/output at "
+                        + "http://127.0.0.1:8080; never tell "
+                        + "the user to start or check a local "
+                        + "server with http.server, curl or "
+                        + "pgrep/kill/socket/urllib check - "
+                        + "tell them to open Local Web with "
+                        + "the exact URL."
+                        + ReplyLanguage.hint(prompt)));
         msgs.put(new JSONObject().put("role", "user")
                 .put("content", prompt));
         body.put("messages", msgs);

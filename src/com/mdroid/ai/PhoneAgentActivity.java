@@ -622,15 +622,7 @@ public class PhoneAgentActivity extends Activity {
         try {
             JSONArray messages = new JSONArray();
             String prompt = systemPrompt()
-                    + (commandLocalLang
-                            ? "\nThe command is not in "
-                                    + "English. Every sentence "
-                                    + "and summary must stay in "
-                                    + "the command's language."
-                            : "\nThe command is in English. "
-                                    + "Every sentence and "
-                                    + "summary must be in "
-                                    + "English.");
+                    + ReplyLanguage.hint(command);
             messages.put(new JSONObject().put("role", "system")
                     .put("content", prompt));
             messages.put(new JSONObject().put("role", "user")

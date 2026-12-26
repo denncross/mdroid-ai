@@ -123,11 +123,32 @@ public class LocalWebActivity extends Activity {
         LogBuffer.init(this);
         buildUi();
         String url = getIntent().getStringExtra("url");
+        if (url != null && !url.trim().isEmpty()) {
+            // Intent extras (agent/slash) are localhost-only;
+            // external pages can still be typed in the bar.
+            String normalized = LocalWebUrl.normalize(url);
+            url = normalized != null ? normalized : DEFAULT_URL;
+        }
         if (url == null || url.trim().isEmpty()) url = savedUrl();
         urlField.setText(url);
         targetUrl = url;
         updateStartStopButton();
         ensureServerAndLoad();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String url = intent.getStringExtra("url");
+        String normalized = url == null ? null
+                : LocalWebUrl.normalize(url);
+        if (normalized != null && urlField != null) {
+            urlField.setText(normalized);
+            targetUrl = normalized;
+            pageLoaded = false;
+            ensureServerAndLoad();
+        }
     }
 
     @Override

@@ -766,6 +766,15 @@ public class MdroidShellActivity extends Activity {
                 chatScroll.fullScroll(View.FOCUS_DOWN));
     }
 
+    private String latestUserText() {
+        for (int i = history.size() - 1; i >= 0; i--) {
+            if ("user".equals(history.get(i)[0])) {
+                return history.get(i)[1];
+            }
+        }
+        return "";
+    }
+
     private String providerChat(String base, String model)
             throws Exception {
         String url = base.endsWith("/chat/completions") ? base
@@ -792,7 +801,9 @@ public class MdroidShellActivity extends Activity {
                 + "keep the language of the conversation so "
                 + "far; never switch language on a greeting "
                 + "alone. "
-                + "Be helpful and concise. Mdroid AI has "
+                + "Be helpful and concise. "
+                + ReplyLanguage.hint(latestUserText())
+                + " Mdroid AI has "
                 + "real agent tools (Ubuntu terminal, files, "
                 + "web, Phone Agent) that run in this same "
                 + "chat when a task needs them; never claim "
