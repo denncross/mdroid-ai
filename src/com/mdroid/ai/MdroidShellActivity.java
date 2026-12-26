@@ -257,7 +257,7 @@ public class MdroidShellActivity extends Activity {
         modeButton.setTextSize(14);
         modeButton.setAllCaps(false);
         modeButton.setTextColor(theme.text);
-        modeButton.setBackground(card(theme.surface2, 10, theme.border));
+        UiFx.styleButton(modeButton, false);
         modeButton.setPadding(dp(14), 0, dp(14), 0);
         modeButton.setMinWidth(0);
         modeButton.setMinimumWidth(0);
@@ -283,8 +283,7 @@ public class MdroidShellActivity extends Activity {
         sendButton.setTypeface(Typeface.DEFAULT_BOLD);
         sendButton.setTextColor(theme.light ? Color.WHITE
                 : Color.parseColor("#03130C"));
-        sendButton.setBackground(card(theme.accent,
-                Theme.sendRadiusDp(this), theme.border));
+        UiFx.styleButton(sendButton, true);
         sendButton.setMinWidth(0);
         sendButton.setMinimumWidth(0);
         sendButton.setMinHeight(0);
@@ -378,7 +377,7 @@ public class MdroidShellActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(theme.text);
         b.setContentDescription(desc);
-        b.setBackground(card(theme.surface2, 10, theme.border));
+        UiFx.styleButton(b, false);
         b.setPadding(0, 0, 0, 0);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
@@ -743,8 +742,7 @@ public class MdroidShellActivity extends Activity {
         retryBtn.setAllCaps(false);
         retryBtn.setTextSize(14);
         retryBtn.setTextColor(theme.accent);
-        retryBtn.setBackground(card(theme.surface2, 10,
-                theme.border));
+        UiFx.styleButton(retryBtn, false);
         retryBtn.setMinWidth(0);
         retryBtn.setMinimumWidth(0);
         retryBtn.setPadding(dp(22), 0, dp(22), 0);
@@ -1436,7 +1434,7 @@ public class MdroidShellActivity extends Activity {
             b.setText(Theme.STYLE_LABELS[i]);
             b.setAllCaps(false);
             b.setTextColor(theme.text);
-            b.setBackground(card(theme.surface2, 10, theme.border));
+            UiFx.styleButton(b, false);
             b.setOnClickListener(v -> {
                 Theme.prefs(this).edit()
                         .putString("theme", style).apply();

@@ -288,6 +288,7 @@ public class MainActivity extends Activity {
         content.addView(foot);
 
         setContentView(root);
+        root.post(() -> UiFx.stagger(root, 1));
     }
 
     private void refreshStatus() {

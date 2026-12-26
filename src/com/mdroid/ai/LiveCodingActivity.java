@@ -128,15 +128,8 @@ public class LiveCodingActivity extends Activity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(14);
-        if (primary) {
-            b.setTextColor(Color.BLACK);
-            b.setTypeface(Typeface.DEFAULT_BOLD);
-            b.setBackground(card(theme.accent, 6, 0));
-        } else {
-            b.setTextColor(theme.text);
-            b.setBackground(card(theme.surface, 6,
-                    theme.border));
-        }
+        if (primary) b.setTypeface(Typeface.DEFAULT_BOLD);
+        UiFx.styleButton(b, primary);
         b.setContentDescription(label);
         return b;
     }
@@ -153,9 +146,10 @@ public class LiveCodingActivity extends Activity {
         header.setPadding(dp(8), 0, dp(12), 0);
         Button back = new Button(this);
         back.setBackground(Icons.layered(this,
-                card(theme.surface, 8, theme.border),
+                UiFx.neon(this, theme, false, 10),
                 "back", dp(20), dp(10)));
         back.setContentDescription("Back");
+        UiFx.pressScale(back);
         back.setOnClickListener(v -> finish());
         header.addView(back, lp(dp(44), dp(44)));
         ImageView codeIcon = new ImageView(this);
@@ -298,6 +292,7 @@ public class LiveCodingActivity extends Activity {
         root.addView(voiceBar, voiceLp);
 
         setContentView(root);
+        root.post(() -> UiFx.stagger(root, 1));
     }
 
     private void confirmClearSession() {
@@ -397,16 +392,9 @@ public class LiveCodingActivity extends Activity {
 
     private void styleTab(Button b, boolean selected) {
         if (b == null) return;
-        if (selected) {
-            b.setTextColor(Color.BLACK);
-            b.setTypeface(Typeface.DEFAULT_BOLD);
-            b.setBackground(card(theme.accent, 6, 0));
-        } else {
-            b.setTextColor(theme.text);
-            b.setTypeface(Typeface.DEFAULT);
-            b.setBackground(card(theme.surface, 6,
-                    theme.border));
-        }
+        b.setTypeface(selected ? Typeface.DEFAULT_BOLD
+                : Typeface.DEFAULT);
+        UiFx.styleButton(b, selected);
     }
 
     private void refreshFileTabs() {

@@ -240,8 +240,7 @@ public class AiAgentActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(13.5f);
         b.setTextColor(Color.WHITE);
-        b.setBackground(card(Color.parseColor("#0C3224"), 8,
-                Color.parseColor("#14664A")));
+        UiFx.styleButton(b, false);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setMinHeight(0);
@@ -650,13 +649,7 @@ public class AiAgentActivity extends Activity {
                 btn.setText((current ? "\u2713 " : "") + label);
                 btn.setAllCaps(false);
                 btn.setSingleLine(true);
-                btn.setTextColor(current
-                        ? Color.parseColor("#03130C")
-                        : Color.WHITE);
-                btn.setBackground(card(current
-                        ? Color.parseColor("#00C98A")
-                        : Color.parseColor("#0C3224"), 10,
-                        Color.parseColor("#14664A")));
+                UiFx.styleButton(btn, current);
                 btn.setOnClickListener(v -> {
                     Theme.prefs(this).edit()
                             .putString("theme", style)
@@ -677,9 +670,7 @@ public class AiAgentActivity extends Activity {
         start.setText("Start");
         start.setAllCaps(false);
         start.setTypeface(Typeface.DEFAULT_BOLD);
-        start.setTextColor(Color.parseColor("#03130C"));
-        start.setBackground(card(
-                Color.parseColor("#00C98A"), 10, 0));
+        UiFx.styleButton(start, true);
         start.setOnClickListener(v -> {
             if (holder[0] != null) holder[0].dismiss();
             showSetupAiFlow();
@@ -1277,9 +1268,7 @@ public class AiAgentActivity extends Activity {
             resume.setTypeface(Typeface.DEFAULT_BOLD);
             resume.setTextColor(Color.WHITE);
             resume.setTextSize(15);
-            resume.setBackground(gradient(
-                    Color.parseColor("#00C98A"),
-                    Color.parseColor("#5CFFC4"), 999, true));
+            UiFx.styleButton(resume, true);
             resume.setPadding(dp(18), dp(10), dp(18), dp(10));
             resume.setMinWidth(0);
             resume.setMinimumWidth(0);
@@ -1301,9 +1290,7 @@ public class AiAgentActivity extends Activity {
             dismiss.setAllCaps(false);
             dismiss.setTextColor(Color.parseColor("#E6DDF2"));
             dismiss.setTextSize(15);
-            dismiss.setBackground(card(
-                    Color.parseColor("#0C3224"), 999,
-                    Color.parseColor("#55406E")));
+            UiFx.styleButton(dismiss, false);
             dismiss.setPadding(dp(18), dp(10), dp(18), dp(10));
             dismiss.setMinWidth(0);
             dismiss.setMinimumWidth(0);
@@ -1323,9 +1310,7 @@ public class AiAgentActivity extends Activity {
             newTask.setAllCaps(false);
             newTask.setTextColor(Color.parseColor("#E6DDF2"));
             newTask.setTextSize(15);
-            newTask.setBackground(card(
-                    Color.parseColor("#0C3224"), 12,
-                    Color.parseColor("#55406E")));
+            UiFx.styleButton(newTask, false);
             newTask.setPadding(dp(14), dp(10), dp(14), dp(10));
             newTask.setMinWidth(0);
             newTask.setMinimumWidth(0);
@@ -1588,6 +1573,7 @@ public class AiAgentActivity extends Activity {
                 dp(42), dp(42));
         lp.leftMargin = dp(5);
         b.setLayoutParams(lp);
+        UiFx.pressScale(b);
         b.setOnClickListener(onClick);
         return b;
     }
@@ -1762,11 +1748,7 @@ public class AiAgentActivity extends Activity {
             sendBusyStyled = busy;
             sendButton.setText(busy ? "\u25A0" : "\u2192");
             // Matrix green square send/stop, same as chat.
-            sendButton.setBackground(card(
-                    Color.parseColor("#00E6A0"), 10,
-                    Color.parseColor("#14664A")));
-            sendButton.setTextColor(
-                    Color.parseColor("#03130C"));
+UiFx.styleButton(sendButton, true);
         }
         if (chatLayout != null) {
             View hint = chatLayout.findViewWithTag("emptyHint");
@@ -2081,6 +2063,8 @@ public class AiAgentActivity extends Activity {
                     }));
         }
         dialog.show();
+        UiFx.rise(box);
+        UiFx.stagger(box, 1);
     }
 
     private void showProviderSwitcher() {
@@ -2524,6 +2508,14 @@ public class AiAgentActivity extends Activity {
         // Smooth Matrix slide-in from the left.
         leftDrawer.post(() -> {
             leftDrawer.setTranslationX(-leftDrawer.getWidth());
+            if (leftDrawer instanceof ViewGroup
+                    && ((ViewGroup) leftDrawer).getChildCount() > 0
+                    && ((ViewGroup) leftDrawer).getChildAt(0)
+                            instanceof ViewGroup) {
+                UiFx.stagger((ViewGroup) ((ViewGroup)
+                        ((ViewGroup) leftDrawer).getChildAt(0))
+                        .getChildAt(0), -1);
+            }
             leftDrawer.animate().translationX(0f)
                     .setDuration(240)
                     .setInterpolator(new android.view.animation
@@ -2601,8 +2593,7 @@ public class AiAgentActivity extends Activity {
         row.setFocusable(true);
         row.setContentDescription(label);
         if (highlighted) {
-            row.setBackground(card(Color.parseColor("#062018"), 12,
-                    Color.parseColor("#00C98A")));
+row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
         }
         ImageView icon = new ImageView(this);
         icon.setImageBitmap(Icons.bitmap(iconName, dp(21),
@@ -2623,6 +2614,7 @@ public class AiAgentActivity extends Activity {
         lp.leftMargin = dp(16);
         lp.topMargin = dp(2);
         row.setLayoutParams(lp);
+        UiFx.pressScale(row);
         row.setOnClickListener(v -> { closeDrawers(); onClick.onClick(v); });
         return row;
     }
@@ -2634,8 +2626,7 @@ public class AiAgentActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(14), dp(13), dp(12), dp(13));
-        row.setBackground(card(Color.parseColor("#08241A"), 14,
-                Color.parseColor("#14664A")));
+        row.setBackground(UiFx.neonRow(this, Theme.current(this)));
         row.setClickable(true);
         row.setFocusable(true);
         row.setContentDescription(label);
@@ -2662,6 +2653,7 @@ public class AiAgentActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(8);
         row.setLayoutParams(lp);
+        UiFx.pressScale(row);
         row.setOnClickListener(v -> { closeDrawers(); onClick.onClick(v); });
         return row;
     }
@@ -2929,8 +2921,7 @@ public class AiAgentActivity extends Activity {
         // Command palette (shown while typing "/...")
         slashPanel = new LinearLayout(this);
         slashPanel.setOrientation(LinearLayout.VERTICAL);
-        slashPanel.setBackground(card(Color.parseColor("#08241A"), 24,
-                Color.parseColor("#14664A")));
+        slashPanel.setBackground(UiFx.neon(this, Theme.current(this), false, 16));
         slashPanel.setPadding(dp(18), dp(12), dp(18), dp(14));
         LinearLayout.LayoutParams panelLp =
                 new LinearLayout.LayoutParams(
@@ -3068,6 +3059,7 @@ public class AiAgentActivity extends Activity {
                 new LinearLayout.LayoutParams(dp(42), dp(42));
         attachLp.leftMargin = dp(4);
         attachButton.setLayoutParams(attachLp);
+        UiFx.pressScale(attachButton);
         attachButton.setOnClickListener(v -> showAttachChooser());
         composerRow.addView(attachButton);
         modeButton = new Button(this);
@@ -3078,8 +3070,7 @@ public class AiAgentActivity extends Activity {
         modeButton.setAllCaps(false);
         modeButton.setTextColor(Color.WHITE);
         modeButton.setContentDescription("Thinking level");
-        modeButton.setBackground(card(Color.parseColor("#0C3224"), 12,
-                Color.parseColor("#14664A")));
+UiFx.styleButton(modeButton, false);
         modeButton.setPadding(dp(14), 0, dp(14), 0);
         modeButton.setMinWidth(0); modeButton.setMinimumWidth(0);
         modeButton.setMinHeight(dp(40));
@@ -3098,9 +3089,10 @@ public class AiAgentActivity extends Activity {
         micButton.setText("");
         micButton.setAllCaps(false);
         micButton.setContentDescription("Voice input");
-        micButton.setBackground(Icons.layered(this, card(
-                Color.parseColor("#0C3224"), 12,
-                Color.parseColor("#14664A")), "🎤", dp(21), dp(9)));
+        micButton.setBackground(Icons.layered(this,
+                UiFx.neon(this, Theme.current(this), false, 10),
+                "🎤", dp(21), dp(9)));
+        UiFx.pressScale(micButton);
         micButton.setPadding(0, 0, 0, 0);
         micButton.setMinWidth(0); micButton.setMinimumWidth(0);
         micButton.setMinHeight(0); micButton.setMinimumHeight(0);
@@ -3116,10 +3108,7 @@ public class AiAgentActivity extends Activity {
         sendButton.setContentDescription("Send");
         sendButton.setAllCaps(false);
         sendButton.setTypeface(Typeface.DEFAULT_BOLD);
-        sendButton.setTextColor(Color.parseColor("#03130C"));
-        sendButton.setBackground(card(
-                Color.parseColor("#00E6A0"), 10,
-                Color.parseColor("#14664A")));
+UiFx.styleButton(sendButton, true);
         sendButton.setMinWidth(0); sendButton.setMinimumWidth(0);
         sendButton.setMinHeight(0); sendButton.setMinimumHeight(0);
         sendButton.setPadding(0, 0, 0, 0);
@@ -3249,8 +3238,7 @@ public class AiAgentActivity extends Activity {
         b.setTextSize(13);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
-        b.setBackground(card(Color.parseColor("#0C3224"), 12,
-                Color.parseColor("#14664A")));
+        UiFx.styleButton(b, false);
         b.setPadding(dp(11), dp(6), dp(11), dp(6));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
@@ -4192,12 +4180,9 @@ public class AiAgentActivity extends Activity {
                 status.setText((busy ? "\u25CF Agent working: "
                         : "\u25CB Agent idle")
                         + (busy ? currentActivity : ""));
-                formatBtn.setBackground(rounded(Color.parseColor(
-                        mode[0] >= 2 ? "#00C98A" : "#08241A"), 10));
-                recentBtn.setBackground(rounded(Color.parseColor(
-                        mode[0] == 0 ? "#00C98A" : "#08241A"), 10));
-                browseBtn.setBackground(rounded(Color.parseColor(
-                        mode[0] == 1 ? "#00C98A" : "#08241A"), 10));
+                UiFx.styleButton(formatBtn, mode[0] >= 2);
+                UiFx.styleButton(recentBtn, mode[0] == 0);
+                UiFx.styleButton(browseBtn, mode[0] == 1);
                 pathLabel.setText(mode[0] == 0
                         ? "Newest files in /root first"
                         : mode[0] == 1 ? guestPath(currentDir[0])
@@ -6410,12 +6395,7 @@ public class AiAgentActivity extends Activity {
             tab.setText((selected ? "✓ " : "") + tabLabels[i]);
             tab.setTextSize(15f);
             tab.setAllCaps(false);
-            tab.setTextColor(selected ? Color.WHITE
-                    : Color.parseColor("#C9CEDA"));
-            tab.setBackground(selected
-                    ? card(Color.parseColor("#394052"), 999, 0)
-                    : card(Color.TRANSPARENT, 999,
-                            Color.parseColor("#3B414F")));
+            UiFx.styleButton(tab, selected);
             tab.setPadding(dp(20), dp(10), dp(20), dp(10));
             tab.setMinWidth(0);
             tab.setMinimumWidth(0);
@@ -6485,7 +6465,10 @@ public class AiAgentActivity extends Activity {
             none.setPadding(0, dp(24), 0, dp(24));
             slashList.addView(none);
         }
+        boolean wasHidden = slashPanel.getVisibility()
+                != View.VISIBLE;
         slashPanel.setVisibility(View.VISIBLE);
+        if (wasHidden) UiFx.rise(slashPanel);
     }
 
     private View paletteRow(String icon, String name, String desc,
@@ -8294,9 +8277,8 @@ public class AiAgentActivity extends Activity {
             reject.setTextColor(
                     Color.parseColor("#FF9A9A"));
             reject.setTextSize(15);
-            reject.setBackground(card(
-                    Color.parseColor("#0C3224"), 999,
-                    Color.parseColor("#00A874")));
+            UiFx.styleButton(reject, false);
+            reject.setTextColor(Color.parseColor("#FF9A9A"));
             reject.setPadding(dp(18), dp(10), dp(18),
                     dp(10));
             reject.setMinWidth(0);
@@ -8315,9 +8297,7 @@ public class AiAgentActivity extends Activity {
             run.setTextColor(Color.WHITE);
             run.setTextSize(15);
             run.setTypeface(Typeface.DEFAULT_BOLD);
-            run.setBackground(gradient(
-                    Color.parseColor("#00C98A"),
-                    Color.parseColor("#5CFFC4"), 999, true));
+            UiFx.styleButton(run, true);
             run.setPadding(dp(18), dp(10), dp(18), dp(10));
             run.setMinWidth(0);
             run.setMinimumWidth(0);

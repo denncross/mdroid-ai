@@ -226,7 +226,7 @@ public class SettingsActivity extends Activity {
                                  String title, String subtitle) {
         LinearLayout cardLayout = new LinearLayout(this);
         cardLayout.setOrientation(LinearLayout.VERTICAL);
-        cardLayout.setBackground(card(SURFACE, 20, BORDER));
+        cardLayout.setBackground(UiFx.neonRow(this, Theme.current(this)));
         cardLayout.setPadding(dp(18), dp(16), dp(18), dp(18));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -243,7 +243,7 @@ public class SettingsActivity extends Activity {
         iconView.setScaleType(
                 ImageView.ScaleType.CENTER_INSIDE);
         iconView.setPadding(dp(9), dp(9), dp(9), dp(9));
-        iconView.setBackground(card(SURFACE2, 10, BORDER));
+        iconView.setBackground(UiFx.neon(this, Theme.current(this), false, 10));
         head.addView(iconView, new LinearLayout.LayoutParams(
                 dp(42), dp(42)));
         LinearLayout titles = new LinearLayout(this);
@@ -324,13 +324,11 @@ public class SettingsActivity extends Activity {
                               View.OnClickListener onClick) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(14);
+        b.setTextSize(13.5f);
         b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(Color.WHITE);
-        b.setBackground(primary ? gradient(ORANGE, SECONDARY, 10)
-                : card(SURFACE2, 10, BORDER));
-        b.setPadding(dp(18), dp(11), dp(18), dp(11));
+        UiFx.styleButton(b, primary);
+        b.setPadding(dp(12), dp(11), dp(12), dp(11));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setMinHeight(dp(44));
@@ -354,9 +352,8 @@ public class SettingsActivity extends Activity {
 
     private void addToRow(LinearLayout row, Button b, boolean first) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        if (!first) lp.leftMargin = dp(10);
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        if (!first) lp.leftMargin = dp(8);
         row.addView(b, lp);
     }
 
@@ -502,7 +499,7 @@ public class SettingsActivity extends Activity {
         back.setAllCaps(false);
         back.setTextColor(Color.WHITE);
         back.setContentDescription("Back");
-        back.setBackground(card(SURFACE2, 10, BORDER));
+        UiFx.styleButton(back, false);
         back.setPadding(0, 0, 0, 0);
         back.setMinWidth(0);
         back.setMinimumWidth(0);
@@ -1678,7 +1675,7 @@ public class SettingsActivity extends Activity {
     private void buildSettingsMenu(LinearLayout content) {
         settingsMenu = new LinearLayout(this);
         settingsMenu.setOrientation(LinearLayout.VERTICAL);
-        settingsMenu.setBackground(card(SURFACE, 20, BORDER));
+        settingsMenu.setBackground(UiFx.neonRow(this, Theme.current(this)));
         settingsMenu.setPadding(dp(6), dp(6), dp(6), dp(6));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1705,7 +1702,7 @@ public class SettingsActivity extends Activity {
         iconView.setScaleType(
                 ImageView.ScaleType.CENTER_INSIDE);
         iconView.setPadding(dp(9), dp(9), dp(9), dp(9));
-        iconView.setBackground(card(SURFACE2, 10, BORDER));
+        iconView.setBackground(UiFx.neon(this, Theme.current(this), false, 10));
         row.addView(iconView, new LinearLayout.LayoutParams(
                 dp(42), dp(42)));
         LinearLayout titles = new LinearLayout(this);
@@ -1718,6 +1715,7 @@ public class SettingsActivity extends Activity {
                 1f));
         row.addView(text("\u00B7", 24, FAINT, false));
         row.setOnClickListener(v -> onTap.run());
+        UiFx.pressScale(row);
         return row;
     }
 
@@ -1731,6 +1729,8 @@ public class SettingsActivity extends Activity {
         dlp.leftMargin = dp(66);
         settingsMenu.addView(divider, dlp);
     }
+
+    private boolean navBack = false;
 
     private void showGroups() {
         currentGroup = null;
@@ -1754,6 +1754,8 @@ public class SettingsActivity extends Activity {
             mainScroll.post(() ->
                     mainScroll.scrollTo(0, 0));
         }
+        UiFx.stagger(settingsMenu, navBack ? -1 : 1);
+        navBack = false;
     }
 
     private void showGroup(String group) {
@@ -1784,6 +1786,8 @@ public class SettingsActivity extends Activity {
             mainScroll.post(() ->
                     mainScroll.scrollTo(0, 0));
         }
+        UiFx.stagger(settingsMenu, navBack ? -1 : 1);
+        navBack = false;
     }
 
     private void openSectionByTitle(String title) {
@@ -1811,6 +1815,11 @@ public class SettingsActivity extends Activity {
             sectionCards.get(i).setVisibility(
                     i == index ? View.VISIBLE : View.GONE);
         }
+        if (index >= 0 && index < sectionCards.size()) {
+            UiFx.stagger(sectionCards.get(index),
+                    navBack ? -1 : 1);
+        }
+        navBack = false;
         if (mainScroll != null) {
             mainScroll.post(() ->
                     mainScroll.scrollTo(0, 0));
@@ -1826,6 +1835,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void handleBack() {
+        navBack = true;
         if (openSection >= 0) {
             saveAll(false);
             showSettingsMenu();
@@ -6019,9 +6029,8 @@ public class SettingsActivity extends Activity {
                         .setNegativeButton("Cancel", null)
                         .show());
         clear.setTextColor(Color.parseColor("#FF9A9A"));
-        clear.setBackground(card(
-                Color.parseColor("#062018"), 999,
-                Color.parseColor("#00A874")));
+        UiFx.styleButton(clear, false);
+        clear.setTextColor(Color.parseColor("#FF9A9A"));
         addToRow(clearRow, clear, true);
     }
 
@@ -6149,9 +6158,8 @@ public class SettingsActivity extends Activity {
                     + p.name, false,
                     v -> confirmRemovePlugin(p));
             remove.setTextColor(Color.parseColor("#FF9A9A"));
-            remove.setBackground(card(
-                    Color.parseColor("#062018"), 999,
-                    Color.parseColor("#00A874")));
+            UiFx.styleButton(remove, false);
+            remove.setTextColor(Color.parseColor("#FF9A9A"));
             addToRow(removeRow, remove, true);
         }
     }
@@ -6917,9 +6925,7 @@ public class SettingsActivity extends Activity {
                     Toast.LENGTH_LONG).show();
             refreshRemoteCli();
         });
-        remoteStartButton.setBackground(gradient(
-                Color.parseColor("#00C98A"),
-                Color.parseColor("#5CFFC4"), 999));
+        UiFx.styleButton(remoteStartButton, true);
         LinearLayout.LayoutParams startLp =
                 new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -6935,9 +6941,7 @@ public class SettingsActivity extends Activity {
         });
         remoteStopButton.setTextColor(
                 Color.parseColor("#5CFFC4"));
-        remoteStopButton.setBackground(card(
-                Color.parseColor("#2A1220"), 999,
-                Color.parseColor("#00A874")));
+        UiFx.styleButton(remoteStopButton, false);
         LinearLayout.LayoutParams stopLp =
                 new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -7063,10 +7067,7 @@ public class SettingsActivity extends Activity {
         int selected = RemoteCli.autoStopMinutes(this);
         for (Button b : remoteAutoStopButtons) {
             boolean on = ((Integer) b.getTag()) == selected;
-            b.setBackground(on ? gradient(
-                    Color.parseColor("#00C98A"),
-                    Color.parseColor("#5CFFC4"), 999)
-                    : card(SURFACE2, 10, BORDER));
+            UiFx.styleButton(b, on);
             b.setEnabled(!active);
             b.setAlpha(active ? 0.55f : 1f);
         }

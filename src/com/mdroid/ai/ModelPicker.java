@@ -92,8 +92,8 @@ final class ModelPicker {
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(card(a, theme.surface, 6,
-                theme.border));
+        bar.setBackground(UiFx.neonRow(a, theme));
+        UiFx.pressScale(bar);
         bar.setPadding(dp(a, 12), dp(a, 4), dp(a, 12),
                 dp(a, 4));
         bar.setContentDescription("Choose model");
@@ -382,8 +382,7 @@ final class ModelPicker {
         search.setHintTextColor(theme.muted);
         search.setTextSize(15);
         search.setSingleLine(true);
-        search.setBackground(card(a, theme.surface, 6,
-                theme.border));
+        search.setBackground(UiFx.neonRow(a, theme));
         search.setPadding(dp(a, 12), dp(a, 10), dp(a, 12),
                 dp(a, 10));
         search.setInputType(InputType.TYPE_CLASS_TEXT
@@ -432,11 +431,8 @@ final class ModelPicker {
                 LinearLayout row = new LinearLayout(a);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setBackground(card(a,
-                        isCurrent ? theme.surface2
-                                : theme.surface,
-                        6, isCurrent ? theme.accent
-                                : theme.border));
+row.setBackground(UiFx.neon(a, theme, isCurrent, 10));
+                UiFx.pressScale(row);
                 row.setPadding(dp(a, 12), dp(a, 10),
                         dp(a, 12), dp(a, 10));
                 TextView name = new TextView(a);
@@ -519,8 +515,7 @@ final class ModelPicker {
         fetchButton.setAllCaps(false);
         fetchButton.setTextSize(14);
         fetchButton.setTextColor(theme.text);
-        fetchButton.setBackground(card(a, theme.surface2, 6,
-                theme.border));
+UiFx.styleButton(fetchButton, true);
         fetchButton.setMinHeight(0);
         fetchButton.setMinimumHeight(0);
         LinearLayout.LayoutParams fetchLp =
@@ -542,5 +537,7 @@ final class ModelPicker {
             fetch(a, theme, onChanged, true);
         });
         dialog.show();
+        UiFx.rise(box);
+        UiFx.stagger(rows, 1);
     }
 }

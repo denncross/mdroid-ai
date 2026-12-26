@@ -321,6 +321,7 @@ public class PhoneAgentActivity extends Activity {
         logScroll = scroll;
 
         setContentView(root);
+        root.post(() -> UiFx.stagger(root, 1));
         refreshStatus();
     }
 
@@ -342,15 +343,8 @@ public class PhoneAgentActivity extends Activity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(15);
-        if (primary) {
-            b.setTextColor(Color.BLACK);
-            b.setTypeface(Typeface.DEFAULT_BOLD);
-            b.setBackground(card(theme.accent, 6, 0));
-        } else {
-            b.setTextColor(theme.text);
-            b.setBackground(card(theme.surface, 6,
-                    theme.border));
-        }
+        if (primary) b.setTypeface(Typeface.DEFAULT_BOLD);
+        UiFx.styleButton(b, primary);
         b.setContentDescription(label);
         return b;
     }
@@ -359,9 +353,10 @@ public class PhoneAgentActivity extends Activity {
             View.OnClickListener listener) {
         Button b = new Button(this);
         b.setBackground(Icons.layered(this,
-                card(theme.surface, 8, theme.border),
+                UiFx.neon(this, theme, false, 10),
                 icon, dp(20), dp(10)));
         b.setContentDescription(desc);
+        UiFx.pressScale(b);
         b.setOnClickListener(listener);
         return b;
     }

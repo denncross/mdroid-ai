@@ -143,9 +143,7 @@ public class TerminalActivity extends Activity {
         b.setTextColor(Color.WHITE);
         b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setBackground(roundedCard(
-                Color.parseColor("#0C3224"), 999,
-                Color.parseColor("#14664A")));
+UiFx.styleButton(b, false);
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
@@ -166,8 +164,7 @@ public class TerminalActivity extends Activity {
         b.setAllCaps(false);
         b.setContentDescription(description);
         b.setBackground(Icons.layered(this,
-                roundedCard(Color.parseColor("#0C3224"), 999,
-                        Color.parseColor("#14664A")),
+UiFx.neon(this, Theme.current(this), false, 10),
                 iconEmoji, dp(20), dp(10)));
         b.setPadding(0, 0, 0, 0);
         b.setMinWidth(0);
@@ -244,6 +241,7 @@ public class TerminalActivity extends Activity {
         }));
 
         setContentView(root);
+        root.post(() -> UiFx.stagger(root, 1));
     }
 
 
@@ -326,7 +324,7 @@ public class TerminalActivity extends Activity {
             tab.setAllCaps(false);
             tab.setTypeface(activeTab
                     ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            tab.setBackgroundColor(Color.TRANSPARENT);
+            UiFx.styleButton(tab, activeTab);
             tab.setPadding(dp(10), dp(6), dp(4), dp(6));
             tab.setMinWidth(0);
             tab.setMinimumWidth(0);

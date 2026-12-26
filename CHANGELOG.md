@@ -1,5 +1,36 @@
 # Mdroid AI — Changelog
 
+## v0.15 (code 15) - Neon Outline, motion, Systems tabs
+
+New:
+- Slide + fade animation everywhere: Settings groups and
+  submenu rows slide in from the right and fade, staggered
+  row by row; Back reverses the direction. Drawer slides
+  from the left with its rows fading in staggered. Bottom
+  panels (Choose model, Thinking, slash palette) rise with
+  the backdrop dimming, dialogs zoom and fade, and buttons
+  dip with a small press scale. Activity transitions slide
+  fully in from the right and reverse on Back. All motion
+  is 200-300ms and never blocks taps or scrolling.
+- Neon Outline button style across the whole app: dark
+  fill, bright accent outline with a soft glow ring;
+  selected and primary actions get a dark accent fill,
+  stronger glow and their check mark. The accent follows
+  the chosen Appearance style. Button labels stay on one
+  line and ellipsize instead of wrapping. Dialog buttons
+  use the same neon outline.
+- Systems Category Tabs: top tabs Core, Power, More, Pro
+  and Repair show only that category, with a Search
+  systems box that filters all 50 systems, compact
+  neon-outline rows and outline icons instead of filled
+  squares. Tab changes slide and fade.
+
+Bug fixes:
+- Button labels no longer wrap onto a second line in
+  three-button rows (for example Provider API in
+  Speech-to-Text); row buttons now share the width
+  equally and stay on one line.
+
 ## v0.14 (code 14) - Unified chat, Phone speech, one Settings
 
 New:

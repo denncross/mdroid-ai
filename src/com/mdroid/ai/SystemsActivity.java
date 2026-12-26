@@ -70,6 +70,16 @@ public class SystemsActivity extends Activity {
     private static final int REQ_PDF = 42;
     private static final int REQ_QR = 43;
     private String pendingImageMode = "";
+    // v0.15 Systems Category Tabs
+    private final java.util.List<LinearLayout> catContainers =
+            new java.util.ArrayList<>();
+    private final java.util.List<String> catNames =
+            new java.util.ArrayList<>();
+    private final java.util.List<Button> catTabs =
+            new java.util.ArrayList<>();
+    private LinearLayout currentCat = null;
+    private String selectedCat = "CORE";
+    private boolean systemsTabs = false;
 
     private SharedPreferences prefs() {
         return getSharedPreferences("ai_agent", MODE_PRIVATE);
@@ -111,6 +121,7 @@ public class SystemsActivity extends Activity {
         scroll.addView(content);
         setContentView(scroll);
         build();
+        content.post(() -> UiFx.stagger(content, 1));
     }
 
     private TextView text(String s, float size, int color, boolean bold) {
@@ -130,9 +141,123 @@ public class SystemsActivity extends Activity {
     }
 
     private void section(String title) {
+        if (systemsTabs) {
+            String name = title.toUpperCase();
+            if (name.startsWith("POWER")) name = "POWER";
+            else if (name.startsWith("MORE")) name = "MORE";
+            else if (name.startsWith("PRO")) name = "PRO";
+            else if (name.startsWith("REPAIR")) name = "REPAIR";
+            currentCat = new LinearLayout(this);
+            currentCat.setOrientation(LinearLayout.VERTICAL);
+            currentCat.setVisibility(name.equals(selectedCat)
+                    ? View.VISIBLE : View.GONE);
+            content.addView(currentCat);
+            catContainers.add(currentCat);
+            catNames.add(name);
+            return;
+        }
         TextView t = text(title.toUpperCase(), 13, theme.accent, true);
         t.setPadding(dp(4), dp(22), 0, dp(10));
         content.addView(t);
+    }
+
+    private void systemsTabsBar() {
+        systemsTabs = true;
+        EditText search = new EditText(this);
+        search.setHint("Search systems");
+        search.setHintTextColor(theme.muted);
+        search.setTextColor(theme.text);
+        search.setTextSize(14);
+        search.setSingleLine(true);
+        search.setBackground(UiFx.neonRow(this, theme));
+        search.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = dp(12);
+        content.addView(search, slp);
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        String[] names = {"CORE", "POWER", "MORE", "PRO", "REPAIR"};
+        for (String name : names) {
+            Button tab = new Button(this);
+            tab.setText(name);
+            tab.setTextSize(12.5f);
+            tab.setTypeface(Typeface.DEFAULT_BOLD);
+            UiFx.styleButton(tab, name.equals(selectedCat));
+            tab.setPadding(dp(4), dp(8), dp(4), dp(8));
+            tab.setMinWidth(0);
+            tab.setMinimumWidth(0);
+            tab.setMinHeight(dp(42));
+            tab.setMinimumHeight(dp(42));
+            LinearLayout.LayoutParams tlp =
+                    new LinearLayout.LayoutParams(0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (catTabs.size() > 0) tlp.leftMargin = dp(6);
+            tabs.addView(tab, tlp);
+            catTabs.add(tab);
+            final String cat = name;
+            tab.setOnClickListener(v -> selectCategory(cat));
+        }
+        LinearLayout.LayoutParams trow =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        trow.bottomMargin = dp(14);
+        content.addView(tabs, trow);
+        search.addTextChangedListener(
+                new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence c,
+                    int a, int b, int d) { }
+            public void onTextChanged(CharSequence c,
+                    int a, int b, int d) {
+                filterSystems(c == null ? ""
+                        : c.toString().trim().toLowerCase());
+            }
+            public void afterTextChanged(
+                    android.text.Editable e) { }
+        });
+    }
+
+    private void selectCategory(String cat) {
+        selectedCat = cat;
+        String[] names = {"CORE", "POWER", "MORE", "PRO", "REPAIR"};
+        for (int i = 0; i < catTabs.size(); i++) {
+            UiFx.styleButton(catTabs.get(i),
+                    names[i].equals(cat));
+        }
+        for (int i = 0; i < catContainers.size(); i++) {
+            LinearLayout box = catContainers.get(i);
+            boolean show = catNames.get(i).equals(cat);
+            box.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) {
+                for (int j = 0; j < box.getChildCount(); j++) {
+                    box.getChildAt(j).setVisibility(View.VISIBLE);
+                }
+                UiFx.stagger(box, 1);
+            }
+        }
+    }
+
+    private void filterSystems(String query) {
+        if (query.isEmpty()) {
+            selectCategory(selectedCat);
+            return;
+        }
+        for (LinearLayout box : catContainers) {
+            boolean any = false;
+            for (int j = 0; j < box.getChildCount(); j++) {
+                View row = box.getChildAt(j);
+                Object tag = row.getTag();
+                boolean match = tag != null
+                        && tag.toString().contains(query);
+                row.setVisibility(match
+                        ? View.VISIBLE : View.GONE);
+                if (match) any = true;
+            }
+            box.setVisibility(any ? View.VISIBLE : View.GONE);
+            if (any) UiFx.stagger(box, 1);
+        }
     }
 
     private void row(String icon, String title, String sub,
@@ -140,32 +265,38 @@ public class SystemsActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setBackground(card(theme.surface, 10, theme.border));
-        r.setPadding(dp(14), dp(12), dp(14), dp(12));
+        r.setBackground(UiFx.neonRow(this, theme));
+        r.setPadding(dp(12), dp(9), dp(12), dp(9));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(10);
+        lp.bottomMargin = dp(8);
         r.setLayoutParams(lp);
         ImageView iv = new ImageView(this);
         iv.setImageBitmap(Icons.bitmap(Icons.nameFor(icon),
-                dp(22), Color.WHITE));
+                dp(20), theme.accent));
         iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         iv.setPadding(dp(8), dp(8), dp(8), dp(8));
-        iv.setBackground(gradient(12));
-        r.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        iv.setBackground(UiFx.neon(this, theme, false, 10));
+        r.addView(iv, new LinearLayout.LayoutParams(dp(38), dp(38)));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setPadding(dp(12), 0, dp(8), 0);
-        texts.addView(text(title, 16, theme.text, true));
-        texts.addView(text(sub, 13, theme.muted, false));
+        texts.addView(text(title, 15, theme.text, true));
+        texts.addView(text(sub, 12.5f, theme.muted, false));
         r.addView(texts, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         View dot = new View(this);
         dot.setBackground(card(theme.accent, 999, 0));
         r.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
         r.setOnClickListener(click);
-        content.addView(r);
+        UiFx.pressScale(r);
+        r.setTag((title + " " + sub).toLowerCase());
+        if (systemsTabs && currentCat != null) {
+            currentCat.addView(r);
+        } else {
+            content.addView(r);
+        }
     }
 
     private void build() {
@@ -175,6 +306,7 @@ public class SystemsActivity extends Activity {
         if ("code".equals(mode)) { buildCode(); return; }
         if ("plugin".equals(mode)) { buildPlugin(); return; }
         header("Systems", "Every system built in. One APK.");
+        systemsTabsBar();
         section("Core");
         row("🐧", "Ubuntu", ubuntuStatus(), v -> ubuntuScreen());
         row("⌨", "Terminal", "Ubuntu shell inside the app",
@@ -401,8 +533,8 @@ public class SystemsActivity extends Activity {
             LinearLayout r = new LinearLayout(this);
             r.setOrientation(LinearLayout.HORIZONTAL);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setBackground(card(theme.surface, 10, theme.border));
-            r.setPadding(dp(16), dp(12), dp(16), dp(12));
+            r.setBackground(UiFx.neonRow(this, theme));
+            r.setPadding(dp(14), dp(10), dp(14), dp(10));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);

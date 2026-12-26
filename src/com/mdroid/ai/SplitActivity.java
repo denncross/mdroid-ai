@@ -86,7 +86,7 @@ public class SplitActivity extends Activity {
         openAgents.setText("Open Mdroid AI");
         openAgents.setAllCaps(false);
         openAgents.setTextColor(Color.WHITE);
-        openAgents.setBackgroundColor(theme.accent);
+        UiFx.styleButton(openAgents, true);
         openAgents.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this,
                         AiAgentActivity.class)));
@@ -147,6 +147,7 @@ public class SplitActivity extends Activity {
         Button go = new Button(this);
         go.setText("Go");
         go.setAllCaps(false);
+        UiFx.styleButton(go, true);
         go.setOnClickListener(v -> {
             String u = urlField.getText().toString().trim();
             if (!u.contains("://")) u = "http://" + u;
@@ -156,6 +157,7 @@ public class SplitActivity extends Activity {
         Button openWeb = new Button(this);
         openWeb.setText("Local Web");
         openWeb.setAllCaps(false);
+        UiFx.styleButton(openWeb, false);
         openWeb.setOnClickListener(v -> startActivity(
                 new android.content.Intent(this,
                         LocalWebActivity.class)));
@@ -167,6 +169,7 @@ public class SplitActivity extends Activity {
         root.addView(webPane, paneParams(1f - splitRatio));
 
         setContentView(root);
+        root.post(() -> UiFx.stagger(root, 1));
     }
 
     @Override

@@ -100,7 +100,7 @@ public class ToolCatalogActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setBackground(card(theme.surface, 10, theme.border));
+        r.setBackground(UiFx.neonRow(this, theme));
         r.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -129,9 +129,7 @@ public class ToolCatalogActivity extends Activity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(15);
-        b.setTextColor(primary ? Color.parseColor("#03130C") : theme.text);
-        b.setBackground(card(primary ? theme.accent : theme.surface2,
-                8, primary ? 0 : theme.border));
+UiFx.styleButton(b, primary);
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -152,6 +150,7 @@ public class ToolCatalogActivity extends Activity {
             buildCatalog();
         }
         scroll.post(() -> scroll.scrollTo(0, 0));
+        content.post(() -> UiFx.stagger(content, 1));
     }
 
     private void buildCatalog() {

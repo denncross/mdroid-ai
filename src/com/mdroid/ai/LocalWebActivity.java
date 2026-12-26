@@ -175,7 +175,7 @@ public class LocalWebActivity extends Activity {
         b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.WHITE);
-        b.setBackground(rounded(Color.parseColor("#0C3224"), 999));
+        UiFx.styleButton(b, false);
         b.setPadding(dp(10), dp(6), dp(10), dp(6));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
@@ -249,6 +249,7 @@ public class LocalWebActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(column);
+        column.post(() -> UiFx.stagger(column, 1));
     }
 
     private View buildOverlay() {

@@ -12,12 +12,12 @@ No Termux. No other apps. No root. The only things that come from
 outside are your own AI provider account (base URL, model and API
 key, entered privately inside the app) and an internet connection.
 
-> **Pre-release.** v0.14 is early software built and tested on a
+> **Pre-release.** v0.15 is early software built and tested on a
 > real phone, but expect rough edges. Read the honest limits below
 > before installing.
 
 - Package: `com.mdroid.ai`
-- Latest version: **0.14** (versionCode 14)
+- Latest version: **0.15** (versionCode 15)
 - Android: 7.0+ (minSdk 24), arm64 recommended
 - UI language: English. Agent replies follow the language you type
   or speak.
@@ -57,6 +57,13 @@ key, entered privately inside the app) and an internet connection.
   in Settings, Agent, Agent Control.
 - **One grouped Settings:** five groups (AI, Agent, Ubuntu,
   Data, App) on one screen. No second settings panel.
+- **Neon Outline + motion (v0.15):** dark buttons with a
+  bright accent outline and glow everywhere, selected
+  choices filled dark accent with a check, labels on one
+  line. Screens slide and fade in with rows staggered,
+  bottom panels rise, dialogs zoom, buttons dip when
+  pressed. Systems has category tabs (Core, Power, More,
+  Pro, Repair) with search and compact outline rows.
 - **Voice input modes:** Phone speech (phone speech
   recognition), Local model (offline Whisper Base) or
   Provider API, chosen in Settings, Speech-to-Text.
@@ -151,7 +158,7 @@ buttons:
 
 ## Install
 
-1. Download `Mdroid-AI-v0.14.apk` from the
+1. Download `Mdroid-AI-v0.15.apk` from the
    [Releases](../../releases) page (pre-release).
 2. Open it on your phone and allow installation from your browser
    or file manager if Android asks.
@@ -245,7 +252,7 @@ upstream projects.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history,
-v0.1 → v0.14.
+v0.1 → v0.15.
 
 ## License
 
