@@ -1,5 +1,40 @@
 # Mdroid AI — Changelog
 
+## v0.16 (code 16) - Neon bubble, Mdroid answers, compact drawer
+
+New:
+- User chat bubble is Neon Outline: dark fill, bright
+  accent outline with glow and white text, following
+  the chosen Appearance accent. Assistant bubbles get
+  the same outline treatment, softer. The bright
+  filled-green bubble is gone.
+- Compact Drawer: thinner rows and group headers fit
+  one screen, the drawer scrolls vertically when the
+  content is taller, and dragging left closes it.
+- Your chats Full Row: full-width neon chat rows with
+  pin, rename, project and delete icons inside the
+  row, New chat and Project side by side, a neon
+  search box, a Current tag, and no letter prefix
+  before chat titles.
+- Exit confirmation: Back on the main chat shows
+  "Exit Mdroid AI?" with stacked Yes, exit / No, stay
+  neon buttons, zoom and fade animation, and no
+  sound. When the agent is working the dialog says
+  so and notes chat and files are saved.
+
+Bug fixes:
+- Capability answers follow Mdroid AI everywhere:
+  compact Mdroid identity is included in every
+  request including light chat, and capability or
+  self questions get the full self-knowledge with
+  the real tool list. The agent no longer claims it
+  has no shell or file tools, and no longer invents
+  an interrupted-task resume when no Resume card is
+  shown. Light requests stay small.
+- Left drawer could not scroll up or down; it now
+  scrolls, and the stagger animation does not block
+  scrolling.
+
 ## v0.15 (code 15) - Neon Outline, motion, Systems tabs
 
 New:

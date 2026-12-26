@@ -65,6 +65,34 @@ final class UiFx {
         return layers;
     }
 
+    /** Neon Outline chat bubble: dark fill, bright accent
+     *  outline + glow, one squared corner on speaker side. */
+    static LayerDrawable neonBubble(Context ctx, Theme theme,
+                                    boolean fromUser) {
+        int accent = theme.accent;
+        float r = dp(ctx, 18), small = dp(ctx, 5);
+        float[] radii = fromUser
+            ? new float[] { r, r, r, r, small, small, r, r }
+            : new float[] { small, small, r, r, r, r, r, r };
+        GradientDrawable glow = new GradientDrawable();
+        glow.setColor(Color.TRANSPARENT);
+        glow.setCornerRadii(radii);
+        glow.setStroke(dp(ctx, 3), withAlpha(accent,
+                fromUser ? 90 : 40));
+        GradientDrawable body = new GradientDrawable();
+        body.setColor(theme.light ? theme.surface
+                : darken(theme.surface, 0.70f));
+        body.setCornerRadii(radii);
+        body.setStroke(dp(ctx, fromUser ? 2 : 1),
+                fromUser ? accent : withAlpha(accent, 150));
+        LayerDrawable layers = new LayerDrawable(
+                new android.graphics.drawable.Drawable[] {
+                        glow, body });
+        int inset = dp(ctx, 2);
+        layers.setLayerInset(1, inset, inset, inset, inset);
+        return layers;
+    }
+
     /** Compact neon row background for list rows/cards. */
     static LayerDrawable neonRow(Context ctx, Theme theme) {
         return neon(ctx, theme, false, 10);

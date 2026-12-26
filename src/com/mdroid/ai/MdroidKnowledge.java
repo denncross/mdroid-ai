@@ -40,6 +40,56 @@ final class MdroidKnowledge {
         }
     }
 
+    /** Capability / self questions, any language mix the
+     *  user commonly types. Pure logic, host-testable. */
+    static boolean isCapabilityQuestion(String text) {
+        if (text == null) return false;
+        String t = " " + text.toLowerCase(
+                java.util.Locale.ROOT).trim() + " ";
+        String[] keys = {
+            "what can you do", "what you can do",
+            "what do you do", "your capabilities",
+            "your capability", "your features",
+            "what are you", "who are you",
+            "introduce yourself", "about yourself",
+            "about mdroid", "mdroid ai",
+            "apa boleh buat", "apa awak boleh",
+            "apa kau boleh", "boleh buat apa",
+            "fungsi awak", "fungsi kau", "fungsi mdroid",
+            "siapa awak", "siapa kau", "kenalkan diri",
+            "terangkan fungsi", "apa itu mdroid",
+            "tools you have", "do you have tools",
+            "can you run", "can you control",
+            "version", "versi" };
+        for (String k : keys) if (t.contains(k)) return true;
+        return false;
+    }
+
+    /** Compact identity for EVERY request, light chat too,
+     *  so answers always follow Mdroid and never claim
+     *  the agent tools do not exist. Kept short so light
+     *  requests stay small. */
+    static String compact(Context ctx) {
+        return "\n\nYou are Mdroid AI (this app, "
+            + installedVersion(ctx) + "), a self-contained "
+            + "Android AI agent, not a generic chatbot. "
+            + "Answer as Mdroid AI in the user's language. "
+            + "Mdroid AI HAS real agent tools in this app: "
+            + "Ubuntu terminal and shell commands, read/"
+            + "write/edit files, search code, web fetch, "
+            + "MCP tools, skills, memory, Live Coding, "
+            + "Phone Agent phone control with approval, "
+            + "voice input and agent voice, 50 systems "
+            + "and a 453-tool catalog. Light questions are "
+            + "answered plainly without running tools, but "
+            + "the tools exist and run in this same chat "
+            + "when a task needs them. NEVER say you have "
+            + "no shell, file, terminal or phone tools, "
+            + "and never invent an interrupted task or a "
+            + "Resume option unless a real Resume card is "
+            + "shown in the chat.";
+    }
+
     static String text(Context ctx) {
         return "\n\nAbout Mdroid AI (this app, "
             + installedVersion(ctx) + "). "
@@ -107,6 +157,13 @@ final class MdroidKnowledge {
             + "pulses while the agent works) with 9 other "
             + "switchable AI styles. English-only UI; "
             + "agent replies follow the language the "
-            + "user types or speaks.";
+            + "user types or speaks.\n"
+            + "- Capability answers: list the real "
+            + "tools above (terminal/shell, files, web, "
+            + "MCP, Phone Agent, Live Coding). Never "
+            + "claim Mdroid AI has no shell or file "
+            + "tools, and never mention resuming an "
+            + "interrupted task unless a real Resume "
+            + "card is shown in the chat.";
     }
 }

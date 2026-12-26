@@ -691,6 +691,7 @@ public class AiAgentActivity extends Activity {
                 .create();
         holder[0] = dialog;
         dialog.show();
+        UiFx.dialogIn(dialog);
         if (dialog.getWindow() != null) {
             int w = getResources().getDisplayMetrics()
                     .widthPixels;
@@ -894,20 +895,57 @@ public class AiAgentActivity extends Activity {
             closeDrawers();
             return;
         }
-        if (busy) {
-            new AlertDialog.Builder(this,
-                        getResources().getIdentifier("MdroidDialog", "style", getPackageName()))
-                    .setTitle("Agent is working")
-                    .setMessage("Closing now will interrupt the task. "
-                            + "Your chat and files are saved, and you "
-                            + "can tap Resume task when you come back.")
-                    .setPositiveButton("Close anyway",
-                            (d, w) -> super.onBackPressed())
-                    .setNegativeButton("Stay", null)
-                    .show();
-        } else {
-            super.onBackPressed();
-        }
+        showExitDialog();
+    }
+
+    /** Exit confirmation: stacked Yes exit / No stay,
+     *  neon outline, zoom + fade, no sound. */
+    private void showExitDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(18), dp(22), dp(16));
+        TextView title = drawerText("Exit Mdroid AI?",
+                19, Color.WHITE, true);
+        box.addView(title);
+        TextView msg = drawerText(busy
+                ? "The agent is still working. Your chat "
+                        + "and files are saved."
+                : "Close the app?",
+                14.5f, Color.parseColor("#9AD8BE"), false);
+        msg.setPadding(0, dp(6), 0, dp(14));
+        box.addView(msg);
+        AlertDialog dialog = new AlertDialog.Builder(this,
+                getResources().getIdentifier("MdroidDialog",
+                        "style", getPackageName()))
+                .setView(box).create();
+        Button yes = new Button(this);
+        yes.setText("Yes, exit");
+        yes.setTextSize(15);
+        UiFx.styleButton(yes, true);
+        yes.setMinHeight(dp(48));
+        yes.setMinimumHeight(dp(48));
+        yes.setOnClickListener(v -> {
+            dialog.dismiss();
+            finish();
+        });
+        box.addView(yes, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        Button no = new Button(this);
+        no.setText("No, stay");
+        no.setTextSize(15);
+        UiFx.styleButton(no, false);
+        no.setMinHeight(dp(48));
+        no.setMinimumHeight(dp(48));
+        no.setOnClickListener(v -> dialog.dismiss());
+        LinearLayout.LayoutParams noLp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        noLp.topMargin = dp(10);
+        box.addView(no, noLp);
+        dialog.show();
+        UiFx.dialogIn(dialog);
     }
 
     // ---- Persistent chat / interrupted-task recovery ----
@@ -1035,8 +1073,8 @@ public class AiAgentActivity extends Activity {
 
     private String bubbleText(String text) {
         if (text == null) return "";
-        return text.length() > 3000
-                ? text.substring(0, 3000) + "\n…(truncated)" : text;
+        return text.length() > 20000
+                ? text.substring(0, 20000) + "\n…(truncated)" : text;
     }
 
     private void restoreState() {
@@ -1108,7 +1146,8 @@ public class AiAgentActivity extends Activity {
                     addBubble("user", bubbleText(content));
                 } else if ("assistant".equals(role)) {
                     if (!content.trim().isEmpty()) {
-                        addBubble("assistant", bubbleText(content));
+                        addBubble("assistant",
+                                bubbleText(content));
                     }
                     JSONArray calls = msg.optJSONArray("tool_calls");
                     if (calls != null) {
@@ -1342,7 +1381,8 @@ public class AiAgentActivity extends Activity {
     /** Display-only crop for long tool/command/MCP bubbles:
      *  first ~5 lines + blue "\u22ef N more lines". The exit
      *  code line of a result stays visible. Stored history and
-     *  API context keep the full text; long-press copies it. */
+     *  API context keep the full text; the card copy
+   *  icon copies it. */
     private CharSequence compactToolText(String text) {
         if (text == null) return "";
         String[] lines = text.split("\n", -1);
@@ -1370,10 +1410,10 @@ public class AiAgentActivity extends Activity {
                 - (exitLine != null && total - 1 >= shown ? 1 : 0);
         String more = hidden > 0
                 ? "\u22ef " + hidden + " more lines"
-                        + " \u00b7 long-press copies full"
+                        + " \u00b7 copy icon copies full"
                 : "\u22ef truncated \u00b7 " + text.length()
                         + " chars total"
-                        + " \u00b7 long-press copies full";
+                        + " \u00b7 copy icon copies full";
         out.append("\n");
         int moreStart = out.length();
         out.append(more);
@@ -1449,8 +1489,8 @@ public class AiAgentActivity extends Activity {
             if (b == null) continue;
             boolean selected = i == selectedAgentIndex;
             b.setBackground(selected
-                    ? gradient(Color.parseColor("#00C98A"),
-                            Color.parseColor("#5CFFC4"), 12, true)
+                    ? UiFx.neon(this, Theme.current(this),
+                            true, 12)
                     : rounded(Color.TRANSPARENT, 12));
             b.setTextColor(selected ? Color.WHITE
                     : Color.parseColor("#9AD8BE"));
@@ -2542,8 +2582,8 @@ UiFx.styleButton(sendButton, true);
                 Theme.accentColor(this));
         logo.setWorkingSupplier(() -> busy);
         head.addView(logo, new LinearLayout.LayoutParams(
-                dp(34), dp(34)));
-        TextView name = drawerText("Mdroid AI", 19, Color.WHITE, true);
+                dp(28), dp(28)));
+        TextView name = drawerText("Mdroid AI", 17, Color.WHITE, true);
         name.setPadding(dp(10), 0, 0, 0);
         head.addView(name, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -2558,7 +2598,7 @@ UiFx.styleButton(sendButton, true);
         close.setMinHeight(0); close.setMinimumHeight(0);
         close.setOnClickListener(v -> closeDrawers());
         head.addView(close, new LinearLayout.LayoutParams(
-                dp(42), dp(42)));
+                dp(36), dp(36)));
         return head;
     }
 
@@ -2566,19 +2606,17 @@ UiFx.styleButton(sendButton, true);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(2), dp(18), dp(2), dp(6));
+        row.setPadding(dp(2), dp(10), dp(2), dp(3));
         ImageView icon = new ImageView(this);
-        icon.setImageBitmap(Icons.bitmap(iconName, dp(22),
-                Color.parseColor("#00C98A")));
+        icon.setImageBitmap(Icons.bitmap(iconName, dp(18),
+                Theme.accentColor(this)));
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         row.addView(icon, new LinearLayout.LayoutParams(
-                dp(30), dp(30)));
-        TextView t = drawerText(title, 17, Color.WHITE, true);
+                dp(24), dp(24)));
+        TextView t = drawerText(title, 14.5f, Color.WHITE, true);
         t.setPadding(dp(8), 0, 0, 0);
         row.addView(t, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(drawerText("⌃", 15,
-                Color.parseColor("#9AD8BE"), false));
         return row;
     }
 
@@ -2588,7 +2626,7 @@ UiFx.styleButton(sendButton, true);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(11), dp(12), dp(11));
+        row.setPadding(dp(12), dp(7), dp(10), dp(7));
         row.setClickable(true);
         row.setFocusable(true);
         row.setContentDescription(label);
@@ -2601,8 +2639,8 @@ row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
                         : Color.parseColor("#D4D4D8")));
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         row.addView(icon, new LinearLayout.LayoutParams(
-                dp(28), dp(28)));
-        TextView t = drawerText(label, 15.5f,
+                dp(24), dp(24)));
+        TextView t = drawerText(label, 14.5f,
                 highlighted ? Color.WHITE
                         : Color.parseColor("#E4E4E7"), false);
         t.setPadding(dp(10), 0, 0, 0);
@@ -2611,8 +2649,8 @@ row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.leftMargin = dp(16);
-        lp.topMargin = dp(2);
+        lp.leftMargin = dp(8);
+        lp.topMargin = dp(1);
         row.setLayoutParams(lp);
         UiFx.pressScale(row);
         row.setOnClickListener(v -> { closeDrawers(); onClick.onClick(v); });
@@ -2662,10 +2700,32 @@ row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
         LinearLayout drawer = new LinearLayout(this);
         drawer.setOrientation(LinearLayout.VERTICAL);
         drawer.setBackgroundColor(Color.parseColor("#03130C"));
-        drawer.setPadding(dp(18), dp(16), dp(18), dp(16));
+        drawer.setPadding(dp(14), dp(10), dp(14), dp(10));
         drawer.setClickable(true);
         ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setScrollbarFadingEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+        // Drag left to close; vertical scroll untouched
+        // (listener never consumes the event).
+        final float[] dragStart = new float[2];
+        scroll.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked()
+                    == android.view.MotionEvent.ACTION_DOWN) {
+                dragStart[0] = e.getRawX();
+                dragStart[1] = e.getRawY();
+            } else if (e.getActionMasked()
+                    == android.view.MotionEvent.ACTION_MOVE) {
+                float dx = e.getRawX() - dragStart[0];
+                float dy = e.getRawY() - dragStart[1];
+                if (dx < -dp(72)
+                        && Math.abs(dx) > Math.abs(dy) * 2) {
+                    closeDrawers();
+                }
+            }
+            return false;
+        });
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(content);
@@ -2705,8 +2765,8 @@ row.setBackground(UiFx.neon(this, Theme.current(this), true, 10));
         divider.setBackgroundColor(Color.parseColor("#14664A"));
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        dlp.topMargin = dp(20);
-        dlp.bottomMargin = dp(8);
+        dlp.topMargin = dp(10);
+        dlp.bottomMargin = dp(4);
         content.addView(divider, dlp);
         content.addView(drawerRow("puzzle", "Systems", false,
                 v -> startActivity(new Intent(this,
@@ -3571,11 +3631,6 @@ UiFx.styleButton(sendButton, true);
         code.setLineSpacing(0, compact ? 1.15f : 1.3f);
         body.addView(code);
         cardLayout.addView(body);
-        cardLayout.setOnLongClickListener(v -> {
-            copyToClipboard("tool output", copyText,
-                    "Full tool text copied");
-            return true;
-        });
         return cardLayout;
     }
 
@@ -3641,14 +3696,6 @@ UiFx.styleButton(sendButton, true);
                         ? compactToolText(fullText) : fullText);
             }
             t.setTextSize(chatFontSize());
-            t.setTextIsSelectable(!"tool".equals(role));
-            if ("tool".equals(role)) {
-                t.setOnLongClickListener(v -> {
-                    copyToClipboard("tool output", fullText,
-                            "Full tool text copied");
-                    return true;
-                });
-            }
             boolean compact = "compact".equals(
                     prefs().getString("bubble_density",
                             "comfortable"));
@@ -3661,19 +3708,10 @@ UiFx.styleButton(sendButton, true);
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.topMargin = dp(compact ? 5 : 9);
             if ("user".equals(role)) {
-                t.setOnLongClickListener(v -> {
-                    showEditResend(text);
-                    return true;
-                });
-            }
-            if ("user".equals(role)) {
-                GradientDrawable bg = gradient(
-                        Color.parseColor("#00C98A"),
-                        Color.parseColor("#5CFFC4"), 18, true);
-                float r = dp(18), small = dp(5);
-                bg.setCornerRadii(new float[] {
-                        r, r, r, r, small, small, r, r });
-                t.setBackground(bg);
+                // Neon Outline bubble: dark fill, accent
+                // outline + glow (Appearance accent).
+                t.setBackground(UiFx.neonBubble(this,
+                        Theme.current(this), true));
                 t.setTextColor(Color.WHITE);
                 lp.gravity = Gravity.END;
                 lp.leftMargin = dp(56);
@@ -3700,9 +3738,8 @@ UiFx.styleButton(sendButton, true);
                 lp.leftMargin = dp(20);
                 lp.rightMargin = dp(20);
             } else {
-                t.setBackground(bubbleBg(
-                        Color.parseColor("#08241A"),
-                        Color.parseColor("#14664A"), false));
+                t.setBackground(UiFx.neonBubble(this,
+                        Theme.current(this), false));
                 t.setTextColor(Color.parseColor("#FFFFFF"));
                 lp.rightMargin = dp(56);
             }
@@ -6043,19 +6080,45 @@ UiFx.styleButton(sendButton, true);
         search.setSingleLine(true);
         search.setInputType(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setBackground(UiFx.neonRow(this,
+                Theme.current(this)));
+        search.setPadding(dp(14), dp(10), dp(14), dp(10));
         layout.addView(search);
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams actionLp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        actionLp.topMargin = dp(10);
+        actionLp.bottomMargin = dp(4);
         Button newButton = smallButton("New chat", null);
-        layout.addView(newButton);
+        LinearLayout.LayoutParams newLp =
+                new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f);
+        newLp.leftMargin = 0;
+        actionRow.addView(newButton, newLp);
         final String[] projectFilter = {""};
         Button projectButton = smallButton(
                 "Project: All", null);
-        layout.addView(projectButton);
+        LinearLayout.LayoutParams projLp =
+                new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f);
+        projLp.leftMargin = dp(8);
+        actionRow.addView(projectButton, projLp);
+        layout.addView(actionRow, actionLp);
         ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(true);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
+        int listHeight = Math.min(dp(430),
+                dp(72) * Math.max(1, chats.size()) + dp(8));
         layout.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(430)));
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                listHeight));
         final AlertDialog[] holder = new AlertDialog[1];
         newButton.setOnClickListener(v -> {
             if (holder[0] != null) holder[0].dismiss();
@@ -6117,34 +6180,65 @@ UiFx.styleButton(sendButton, true);
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                int chatAgent =
-                        AgentPrefs.mapChatAgentIndex(meta);
-                TextView label = workspaceRow(
-                        (pinned ? "Pinned · " : "")
-                                + (current ? "● " : "")
-                                + agentFace(chatAgent) + " "
-                                + title,
-                        count + " messages · "
-                                + modifiedAgo(meta.optLong(
-                                        "updatedAt", 0))
-                                + (meta.optString("project",
-                                        "").isEmpty() ? ""
-                                        : " · Project: "
-                                                + meta.optString(
-                                                        "project"))
-                                + (current ? " · current"
-                                        : ""));
-                label.setLayoutParams(
+                row.setBackground(UiFx.neon(this,
+                        Theme.current(this), current, 12));
+                row.setPadding(dp(12), dp(8), dp(6), dp(8));
+                LinearLayout.LayoutParams rowLp =
+                        new LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams
+                                        .MATCH_PARENT,
+                                LinearLayout.LayoutParams
+                                        .WRAP_CONTENT);
+                rowLp.topMargin = dp(6);
+                row.setLayoutParams(rowLp);
+                LinearLayout texts = new LinearLayout(this);
+                texts.setOrientation(LinearLayout.VERTICAL);
+                TextView label = new TextView(this);
+                label.setText((pinned ? "Pinned · " : "")
+                        + title);
+                label.setTextColor(Color.WHITE);
+                label.setTextSize(15);
+                label.setTypeface(Typeface.DEFAULT_BOLD);
+                label.setSingleLine(true);
+                label.setEllipsize(
+                        android.text.TextUtils.TruncateAt.END);
+                texts.addView(label);
+                TextView detail = new TextView(this);
+                detail.setText(count + " messages · "
+                        + modifiedAgo(meta.optLong(
+                                "updatedAt", 0))
+                        + (meta.optString("project",
+                                "").isEmpty() ? ""
+                                : " · Project: "
+                                        + meta.optString(
+                                                "project")));
+                detail.setTextColor(
+                        Color.parseColor("#9AD8BE"));
+                detail.setTextSize(12.5f);
+                detail.setSingleLine(true);
+                detail.setEllipsize(
+                        android.text.TextUtils.TruncateAt.END);
+                texts.addView(detail);
+                if (current) {
+                    TextView tag = new TextView(this);
+                    tag.setText("Current");
+                    tag.setTextColor(Theme.accentColor(this));
+                    tag.setTextSize(11.5f);
+                    tag.setTypeface(Typeface.DEFAULT_BOLD);
+                    texts.addView(tag);
+                }
+                texts.setLayoutParams(
                         new LinearLayout.LayoutParams(0,
                                 LinearLayout.LayoutParams
                                         .WRAP_CONTENT, 1f));
-                label.setOnClickListener(v -> {
+                texts.setClickable(true);
+                texts.setOnClickListener(v -> {
                     if (holder[0] != null) {
                         holder[0].dismiss();
                     }
                     switchChat(id);
                 });
-                row.addView(label);
+                row.addView(texts);
                 Button pin = iconButton("📌",
                         pinned ? "Unpin chat" : "Pin chat",
                         v -> togglePinChat(id, meta, holder));
@@ -6161,6 +6255,14 @@ UiFx.styleButton(sendButton, true);
                         v -> confirmDeleteChat(id, title,
                                 holder));
                 row.addView(delete);
+                for (Button b : new Button[] { pin, rename,
+                        project, delete }) {
+                    LinearLayout.LayoutParams blp =
+                            new LinearLayout.LayoutParams(
+                                    dp(36), dp(36));
+                    blp.leftMargin = dp(2);
+                    b.setLayoutParams(blp);
+                }
                 list.addView(row);
             }
             if (shown == 0) {
@@ -7497,10 +7599,16 @@ UiFx.styleButton(sendButton, true);
                             + custom;
                 }
                 systemPrompt += LANGUAGE_RULE;
-                if (!light || currentTurnText.toLowerCase(
-                        java.util.Locale.ROOT)
-                        .contains("mdroid")) {
+                // Identity in EVERY request: compact for
+                // light chat, full for agent turns and
+                // capability/self questions.
+                if (!light || MdroidKnowledge
+                        .isCapabilityQuestion(
+                                currentTurnText)) {
                     systemPrompt += MdroidKnowledge.text(this);
+                } else {
+                    systemPrompt += MdroidKnowledge
+                            .compact(this);
                 }
                 if (useTools) {
                     systemPrompt += skillsPromptSection();
@@ -8701,6 +8809,7 @@ UiFx.styleButton(sendButton, true);
                 String k = keys.next();
                 Object v = m.get(k);
                 if (v == JSONObject.NULL) continue;
+                if (k.startsWith("_")) continue;
                 copy.put(k, v);
             }
             out.put(copy);
@@ -8727,8 +8836,9 @@ UiFx.styleButton(sendButton, true);
                                 .put("required", req)));
     }
 
-    private JSONObject callApi(JSONArray messages, boolean useTools,
-            JSONArray extraTools, String thinkingStyle)
+    private JSONObject callApi(JSONArray messages,
+            boolean useTools, JSONArray extraTools,
+            String thinkingStyle)
             throws Exception {
         SharedPreferences p = prefs();
         String base = p.getString("base_url", "").trim();
@@ -8815,7 +8925,6 @@ UiFx.styleButton(sendButton, true);
             body.put("tools", tools);
             body.put("tool_choice", "auto");
         }
-
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod("POST");
         conn.setConnectTimeout(30000);
@@ -8834,8 +8943,8 @@ UiFx.styleButton(sendButton, true);
         int status = conn.getResponseCode();
         InputStream stream = status >= 400 ? conn.getErrorStream()
                 : conn.getInputStream();
-        String response = readAll(stream);
         if (status >= 400) {
+            String response = readAll(stream);
             String detail = response.length() > 500
                     ? response.substring(0, 500) : response;
             LogBuffer.log("API", "HTTP " + status,
@@ -8843,7 +8952,7 @@ UiFx.styleButton(sendButton, true);
             throw new ApiException(status,
                     ProviderErrors.cleanHttp(status, response));
         }
-        JSONObject resp = new JSONObject(response);
+        JSONObject resp = new JSONObject(readAll(stream));
         recordTokenUsage(resp);
         return resp;
     }

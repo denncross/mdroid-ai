@@ -480,14 +480,13 @@ public class MdroidShellActivity extends Activity {
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.setGravity(user ? Gravity.END : Gravity.START);
         TextView bubble = text(body, 15,
-                user && !theme.light ? Color.parseColor("#03130C")
-                        : theme.text, false);
+                user ? Color.WHITE : theme.text, false);
         if (!user) {
             // Render markdown cleanly: no raw ** in chat.
             bubble.setText(Markdown.render(body));
         }
-        bubble.setBackground(card(user ? theme.accent : theme.surface,
-                12, theme.border));
+        bubble.setBackground(UiFx.neonBubble(this, theme,
+                user));
         bubble.setPadding(dp(14), dp(10), dp(14), dp(10));
         bubble.setTextIsSelectable(true);
         LinearLayout.LayoutParams blp = lp(
@@ -792,9 +791,11 @@ public class MdroidShellActivity extends Activity {
                 + "keep the language of the conversation so "
                 + "far; never switch language on a greeting "
                 + "alone. "
-                + "Be helpful and concise. For tasks that need "
-                + "files, terminal or tools, tell the user to "
-                + "run it with the full agent from the menu."
+                + "Be helpful and concise. Mdroid AI has "
+                + "real agent tools (Ubuntu terminal, files, "
+                + "web, Phone Agent) that run in this same "
+                + "chat when a task needs them; never claim "
+                + "those tools do not exist."
                 + MdroidKnowledge.text(this)));
         int from = Math.max(0, history.size() - 20);
         for (int i = from; i < history.size(); i++) {
