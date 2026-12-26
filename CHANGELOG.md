@@ -1,5 +1,44 @@
 # Mdroid AI — Changelog
 
+## v0.13 (code 13) - Chat model switcher, Local Voice engine fix
+
+- Chat model switcher: a slim rectangular MODEL bar
+  under the chat header, and under the Sound / Voice /
+  Live Coding row in the Full Agent, shows the current
+  model with a down triangle (long names ellipsize;
+  fixed height, composer and bottom nav unmoved).
+  Tapping it opens a Choose model panel with Search
+  models, model rows with the current model pinned
+  first and tagged Current, and a Fetch models button.
+  It reuses the same model cache and /models fetch as
+  the Full Agent and Settings pickers, and switching
+  updates the saved model everywhere: chat, Full
+  Agent, Phone Agent and Settings stay in sync. With
+  no provider/model set the bar shows "No model set"
+  and tapping it guides to Settings, AI Provider.
+- Local Voice engine fix: the bundled whisper.cpp
+  engine is rebuilt with the Android NDK as a bionic
+  PIE arm64 binary (armv8-a baseline, no dotprod),
+  replacing the static glibc binary that never
+  completed transcription on-device. Engine failures
+  are no longer swallowed: the exit code is checked
+  and a failure shows the real error with the
+  engine's own last words instead of the misleading
+  "No speech heard". Settings, Speech-to-Text gains
+  a Test engine button (engine start, model safety
+  check, 1-second test transcription, plain
+  pass/fail report). The downloaded model file is
+  verified against its SHA-256 before transcription,
+  with re-download guidance if it is damaged.
+  Transcription now uses 2 threads for less memory
+  pressure on 4 GB phones. Recording normalization
+  and retry passes are unchanged, and Whisper Base
+  remains the only local model.
+- Nothing else changed: shell layout contract,
+  composer, Phone Agent safety, Full Agent sound and
+  voice, Live Coding, animated logo, systems and
+  tool catalog stay exactly as v0.12.
+
 ## v0.12 (code 12) - Clear Live Coding, true version
 
 - Live Coding gains a small rectangular Clear button

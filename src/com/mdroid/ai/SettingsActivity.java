@@ -957,6 +957,8 @@ public class SettingsActivity extends Activity {
         LinearLayout sttTestRow = buttonRow(stt);
         addToRow(sttTestRow, pillButton("Test microphone",
                 false, v -> testLocalMicrophone()), true);
+        addToRow(sttTestRow, pillButton("Test engine",
+                false, v -> testLocalEngine()), false);
         LinearLayout sttLastRow = buttonRow(stt);
         addToRow(sttLastRow, pillButton(
                 "Play last recording", false,
@@ -4471,6 +4473,27 @@ public class SettingsActivity extends Activity {
                     + "is needed to test voice input",
                     Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** v0.13: prove the bundled local voice engine runs
+     *  on this phone; show its own error words if not. */
+    private void testLocalEngine() {
+        Toast.makeText(this, "Testing local voice engine...",
+                Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String report = LocalVoice.selfTest(this);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(this,
+                        getResources().getIdentifier(
+                                "MdroidDialog", "style",
+                                getPackageName()))
+                        .setTitle("Local voice engine test")
+                        .setMessage(report)
+                        .setPositiveButton("OK", null)
+                        .show();
+            });
+        }, "whisper-selftest").start();
     }
 
     private void testAgentVoice() {

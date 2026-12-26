@@ -45,7 +45,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * APK. The user downloads it once in Settings,
  * Speech-to-Text (resumable, SHA-256 checked), and it is
  * stored in app storage. Transcription runs the bundled
- * static whisper.cpp engine (libwhisper.so, arm64) on a
+ * whisper.cpp engine (libwhisper.so, arm64 Android NDK
+ * bionic PIE build since v0.13; the earlier static glibc
+ * binary never completed on-device and its failure was
+ * swallowed as "No speech heard") on a
  * 16 kHz mono WAV recorded in-app, in supported languages,
  * language Auto by default.
  *
@@ -104,6 +107,7 @@ final class LocalVoice {
     static boolean isLocalMode(Context ctx) {
         return "local".equals(mode(ctx));
     }
+
 
     /** Saved language code, or "auto". Any previously
      *  saved code keeps working after upgrades. */
@@ -491,6 +495,7 @@ final class LocalVoice {
             throw new Exception("Local voice engine is "
                     + "missing in this build.");
         }
+        verifyModelHash(ctx);
         keepLastRecording(ctx, wav);
         short[] samples = readSamples(wav);
         WavInfo info = analyze(samples);
@@ -520,7 +525,6 @@ final class LocalVoice {
                     {"ms", localPrompt, "0.95", "-3.0"},
                     {"en", "", "0.95", "-3.0"}};
         }
-        String lastTail = "";
         try {
             for (int pass = 0; pass < passes.length;
                     pass++) {
@@ -535,7 +539,9 @@ final class LocalVoice {
                 cmd.add("-l");
                 cmd.add(p[0]);
                 cmd.add("-t");
-                cmd.add("4");
+                // v0.13: 2 threads, less memory pressure
+                // on 4 GB phones than 4.
+                cmd.add("2");
                 cmd.add("-nt");
                 cmd.add("-np");
                 cmd.add("-sns");
@@ -565,7 +571,6 @@ final class LocalVoice {
                 cmd.add("-of");
                 cmd.add(prefix);
                 String text = runWhisper(cmd, prefix);
-                lastTail = text;
                 String clean = cleanTranscript(text);
                 if (!clean.isEmpty()) return clean;
             }
@@ -587,8 +592,68 @@ final class LocalVoice {
                         : ""));
     }
 
-    private static String runWhisper(
-            java.util.List<String> cmd, String prefix)
+    /**
+     * Verify the downloaded model file against its known
+     * SHA-256 before transcription (v0.13). Cached by
+     * size+modified time so the 57 MB file is not hashed
+     * on every recording. A mismatch means the file is
+     * corrupted: say so and point at re-download instead
+     * of letting the engine fail silently.
+     */
+    static void verifyModelHash(Context ctx)
+            throws Exception {
+        File model = modelFile(ctx);
+        String stamp = model.length() + ":"
+                + model.lastModified();
+        SharedPreferences p = prefs(ctx);
+        if (stamp.equals(p.getString("model_sha_ok", ""))) {
+            return;
+        }
+        if (!MODEL_SHA256.equalsIgnoreCase(sha256(model))) {
+            p.edit().remove("model_sha_ok").apply();
+            throw new Exception("Local voice model file is "
+                    + "damaged (safety check failed). Open "
+                    + "Settings, Speech-to-Text, delete the "
+                    + "model and download it again.");
+        }
+        p.edit().putString("model_sha_ok", stamp).apply();
+    }
+
+    /** Last {@code max} chars of engine output, trimmed. */
+    static String tail(String output, int max) {
+        if (output == null) return "";
+        String t = output.trim();
+        return t.length() <= max ? t
+                : t.substring(t.length() - max).trim();
+    }
+
+    /**
+     * Plain engine-failure message (v0.13). An engine
+     * crash/failure must never be reported as
+     * "No speech heard".
+     */
+    static String engineError(int exitCode, String output,
+            boolean outputFileMissing) {
+        String detail = tail(output, 500);
+        return "Local voice engine failed (exit "
+                + exitCode
+                + (outputFileMissing
+                        ? ", no result file" : "")
+                + "). Your recording was fine; the engine "
+                + "did not finish. Open Settings, "
+                + "Speech-to-Text and tap Test engine."
+                + (detail.isEmpty() ? ""
+                        : "\nEngine said: " + detail);
+    }
+
+    private static final class EngineResult {
+        int exitCode;
+        String output = "";
+        boolean timedOut;
+    }
+
+    private static EngineResult runEngine(
+            java.util.List<String> cmd, int timeoutSec)
             throws Exception {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.redirectErrorStream(true);
@@ -602,42 +667,163 @@ final class LocalVoice {
                 String line;
                 while ((line = r.readLine()) != null) {
                     synchronized (output) {
-                        if (output.length() < 4000) {
-                            output.append(line).append("\n");
+                        output.append(line).append("\n");
+                        if (output.length() > 8000) {
+                            output.delete(0,
+                                    output.length() - 8000);
                         }
                     }
                 }
             } catch (Exception ignored) { }
         }, "whisper-read");
         reader.start();
-        boolean finished = process.waitFor(240,
+        EngineResult result = new EngineResult();
+        boolean finished = process.waitFor(timeoutSec,
                 TimeUnit.SECONDS);
         if (!finished) {
             process.destroyForcibly();
+            result.timedOut = true;
+            result.exitCode = -1;
+        } else {
+            result.exitCode = process.exitValue();
+        }
+        reader.join(2000);
+        synchronized (output) {
+            result.output = output.toString();
+        }
+        return result;
+    }
+
+    private static String runWhisper(
+            java.util.List<String> cmd, String prefix)
+            throws Exception {
+        EngineResult result = runEngine(cmd, 240);
+        if (result.timedOut) {
             throw new Exception("Local transcription took "
                     + "too long and was stopped. Try a "
                     + "shorter recording.");
         }
-        reader.join(2000);
         File txt = new File(prefix + ".txt");
-        String text = "";
-        if (txt.isFile()) {
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(
-                    new InputStreamReader(
-                            new FileInputStream(txt),
-                            StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = r.readLine()) != null) {
-                    if (sb.length() > 0) sb.append(" ");
-                    sb.append(line.trim());
-                }
-            }
-            text = sb.toString().replaceAll("\\s+", " ")
-                    .trim();
-            txt.delete();
+        if (result.exitCode != 0 || !txt.isFile()) {
+            boolean missing = !txt.isFile();
+            if (txt.isFile()) txt.delete();
+            throw new Exception(engineError(
+                    result.exitCode, result.output, missing));
         }
-        return text;
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(
+                        new FileInputStream(txt),
+                        StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (sb.length() > 0) sb.append(" ");
+                sb.append(line.trim());
+            }
+        }
+        txt.delete();
+        return sb.toString().replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    /**
+     * Engine self-test for Settings (v0.13): run the
+     * bundled engine with --version, verify the model
+     * hash, then transcribe a generated 1-second test
+     * tone. Returns a plain pass/fail report with the
+     * engine's own words on failure. Call from a
+     * background thread.
+     */
+    static String selfTest(Context ctx) {
+        StringBuilder report = new StringBuilder();
+        File engine = new File(ctx.getApplicationInfo()
+                .nativeLibraryDir, "libwhisper.so");
+        if (!engine.isFile()) {
+            return "FAIL: local voice engine is missing "
+                    + "in this build.";
+        }
+        try {
+            java.util.List<String> versionCmd =
+                    new java.util.ArrayList<>();
+            versionCmd.add(engine.getAbsolutePath());
+            versionCmd.add("--version");
+            EngineResult v = runEngine(versionCmd, 30);
+            if (v.timedOut || v.exitCode != 0) {
+                return "FAIL: engine did not start (exit "
+                        + v.exitCode + ").\n"
+                        + tail(v.output, 500);
+            }
+            report.append("Engine starts: OK (")
+                    .append(tail(v.output, 120))
+                    .append(")\n");
+        } catch (Exception e) {
+            return "FAIL: engine could not run: "
+                    + e.getMessage();
+        }
+        if (!isDownloaded(ctx)) {
+            report.append("Model: not downloaded yet. "
+                    + "Download it, then test again.");
+            return report.toString();
+        }
+        try {
+            verifyModelHash(ctx);
+            report.append("Model safety check: OK\n");
+        } catch (Exception e) {
+            report.append("Model safety check: FAIL\n")
+                    .append(e.getMessage());
+            return report.toString();
+        }
+        File wav = new File(ctx.getCacheDir(),
+                "whisper-selftest.wav");
+        try {
+            short[] tone = new short[16000];
+            for (int i = 0; i < tone.length; i++) {
+                tone[i] = (short) (6000 * Math.sin(
+                        2 * Math.PI * 440 * i / 16000.0));
+            }
+            writeWav(wav, tone);
+            String prefix = new File(ctx.getCacheDir(),
+                    "whisper-selftest-out")
+                    .getAbsolutePath();
+            java.util.List<String> cmd =
+                    new java.util.ArrayList<>();
+            cmd.add(engine.getAbsolutePath());
+            cmd.add("-m");
+            cmd.add(modelFile(ctx).getAbsolutePath());
+            cmd.add("-f");
+            cmd.add(wav.getAbsolutePath());
+            cmd.add("-l");
+            cmd.add("en");
+            cmd.add("-t");
+            cmd.add("2");
+            cmd.add("-nt");
+            cmd.add("-np");
+            cmd.add("-otxt");
+            cmd.add("-of");
+            cmd.add(prefix);
+            EngineResult r = runEngine(cmd, 180);
+            File txt = new File(prefix + ".txt");
+            boolean hasTxt = txt.isFile();
+            if (hasTxt) txt.delete();
+            if (r.timedOut) {
+                report.append("Test transcription: FAIL "
+                        + "(timed out)");
+            } else if (r.exitCode != 0 || !hasTxt) {
+                report.append("Test transcription: FAIL\n")
+                        .append(engineError(r.exitCode,
+                                r.output, !hasTxt));
+            } else {
+                report.append("Test transcription: OK\n"
+                        + "Local voice engine works on "
+                        + "this phone.");
+            }
+        } catch (Exception e) {
+            report.append("Test transcription: FAIL\n")
+                    .append(e.getMessage());
+        } finally {
+            wav.delete();
+        }
+        return report.toString();
     }
 
     // ------------------------------------------------ recorder

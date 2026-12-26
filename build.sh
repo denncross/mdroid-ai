@@ -14,7 +14,7 @@ ANDROID_JAR="$SDK/platforms/android-34/android.jar"
 OUT="$PWD/build"
 APK_UNSIGNED="$OUT/mdroid-ai-unsigned.apk"
 APK_ALIGNED="$OUT/mdroid-ai-aligned.apk"
-APK_FINAL="${APK_OUT:-$PWD/Mdroid-AI-v0.12.apk}"
+APK_FINAL="${APK_OUT:-$PWD/Mdroid-AI-v0.13.apk}"
 KEYSTORE="${KEYSTORE:-$OUT/release.keystore}"
 KS_PASS="${KEYSTORE_PASSWORD:-android}"
 
@@ -44,8 +44,9 @@ cp native-libs/arm64-v8a/libproot.so native-libs/arm64-v8a/libproot-loader.so \
 # Bundled bore tunnel client (arm64 static musl, MIT; see
 # native-libs/BORE-LICENSE.txt) for Remote CLI sessions.
 cp native-libs/arm64-v8a/libbore.so "$OUT/lib/arm64-v8a/"
-# Bundled whisper.cpp engine (arm64 static, MIT; see
-# native-libs/WHISPER-LICENSE.txt) for Local Voice offline
+# Bundled whisper.cpp engine (arm64 Android NDK bionic PIE,
+# MIT; see native-libs/WHISPER-LICENSE.txt) for Local Voice
+# offline
 # speech-to-text. The Whisper Base model is downloaded
 # in-app, never bundled.
 cp native-libs/arm64-v8a/libwhisper.so "$OUT/lib/arm64-v8a/"

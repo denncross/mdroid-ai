@@ -12,12 +12,12 @@ No Termux. No other apps. No root. The only things that come from
 outside are your own AI provider account (base URL, model and API
 key, entered privately inside the app) and an internet connection.
 
-> **Pre-release.** v0.12 is early software built and tested on a
+> **Pre-release.** v0.13 is early software built and tested on a
 > real phone, but expect rough edges. Read the honest limits below
 > before installing.
 
 - Package: `com.mdroid.ai`
-- Latest version: **0.12** (versionCode 12)
+- Latest version: **0.13** (versionCode 13)
 - Android: 7.0+ (minSdk 24), arm64 recommended
 - UI language: English. Agent replies follow the language you type
   or speak.
@@ -47,6 +47,13 @@ key, entered privately inside the app) and an internet connection.
   model and API key in-app. Nothing is pre-filled and no provider
   is bundled or endorsed. Vision attachments, markdown rendering,
   multiple chats, backup/restore.
+- **Chat model switcher:** a slim MODEL bar under the chat
+  header, and under Sound / Voice / Live Coding in the Full
+  Agent, shows the current model; tap it for a Choose model
+  panel with Search models and Fetch models. Switching syncs
+  chat, Full Agent, Phone Agent and Settings. With no model
+  set the bar shows "No model set" and tapping it guides to
+  Settings, AI Provider.
 
 ### Full Agent (coding agent)
 - Give a task in plain language; the agent plans, asks for
@@ -96,6 +103,10 @@ Safety is built in, not promised:
   languages in chat, Full Agent and Phone Agent. No provider API, no
   credit, audio never leaves the phone. A Provider API mode is
   also available if you prefer your provider's speech model.
+  Settings → Speech-to-Text also has a **Test engine** button that
+  proves the bundled engine runs on your phone and shows its own
+  error words if it cannot; engine failures are reported plainly,
+  never disguised as "no speech heard".
 - **Agent Voice (text-to-speech):** Settings → Agent Voice —
   Male/Female choice, pitch and speed sliders, Test voice. One
   voice is pinned for all narration so it never switches
@@ -134,7 +145,7 @@ buttons:
 
 ## Install
 
-1. Download `Mdroid-AI-v0.12.apk` from the
+1. Download `Mdroid-AI-v0.13.apk` from the
    [Releases](../../releases) page (pre-release).
 2. Open it on your phone and allow installation from your browser
    or file manager if Android asks.
@@ -228,7 +239,7 @@ upstream projects.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history,
-v0.1 → v0.12.
+v0.1 → v0.13.
 
 ## License
 

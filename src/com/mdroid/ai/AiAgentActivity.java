@@ -165,6 +165,7 @@ public class AiAgentActivity extends Activity {
     private boolean taskLocalLang = false;
     private Button soundToggleButton;
     private Button voiceToggleButton;
+    private LinearLayout modelBar;
     private File cameraFile;
     // name, description, argument hint, icon
     private static final String[][] SLASH_COMMANDS = {
@@ -787,6 +788,7 @@ public class AiAgentActivity extends Activity {
         super.onResume();
         resumed = true;
         applyTogglePrefs();
+        ModelPicker.refreshBar(this, modelBar);
     }
 
     @Override
@@ -1591,6 +1593,7 @@ public class AiAgentActivity extends Activity {
     }
 
     private void refreshStatusUi() {
+        ModelPicker.refreshBar(this, modelBar);
         drainMessageQueue();
         if (busy != foregroundServiceOn) {
             foregroundServiceOn = busy;
@@ -3018,6 +3021,20 @@ public class AiAgentActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         refreshAgentToggles();
+
+        // v0.13: slim MODEL bar under Sound/Voice/Live
+        // Coding, same picker + sync as normal chat.
+        modelBar = ModelPicker.createBar(this,
+                Theme.current(this), model -> {
+                    ModelPicker.refreshBar(this, modelBar);
+                    refreshStatusUi();
+                });
+        LinearLayout.LayoutParams modelLp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(40));
+        modelLp.setMargins(dp(12), dp(0), dp(12), dp(6));
+        root.addView(modelBar, modelLp);
 
         // Hidden state holders (commands / MCP on-off live in
         // Settings and the agent mode).

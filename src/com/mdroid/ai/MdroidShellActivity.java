@@ -65,6 +65,7 @@ public class MdroidShellActivity extends Activity {
     private LinearLayout welcomeView;
     private EditText input;
     private Button modeButton;
+    private LinearLayout modelBar;
     private Button sendButton;
     private boolean busy;
     private View thinkingRowView;
@@ -182,6 +183,16 @@ public class MdroidShellActivity extends Activity {
                 v -> startActivity(new Intent(this,
                         SettingsActivity.class))), lp(dp(44), dp(44)));
         root.addView(header, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+
+        // v0.13: slim MODEL bar under the header. Fixed
+        // height; chat scroll stays the only flexible child.
+        modelBar = ModelPicker.createBar(this, theme,
+                model -> ModelPicker.refreshBar(this,
+                        modelBar));
+        LinearLayout.LayoutParams modelLp = lp(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        modelLp.setMargins(dp(12), dp(2), dp(12), dp(6));
+        root.addView(modelBar, modelLp);
 
         // Chat area: the ONLY flexible child.
         chatScroll = new ScrollView(this);
